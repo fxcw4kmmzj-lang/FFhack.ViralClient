@@ -2,6 +2,7 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
+#import <Metal/Metal.h>
 #include <vector>
 #include <string>
 #include <mutex>
@@ -11,6 +12,10 @@
 #include <cstdint>
 
 typedef struct { float x, y, z; } FFVec3;
+
+struct FFMat4 {
+    float m[4][4];
+};
 
 struct FFEntity {
     void *obj = nullptr;
@@ -24,14 +29,30 @@ struct FFEntity {
     int team = -1;
     bool visible = false;
     bool valid = false;
+    bool local = false;
 };
 
 struct FFCfg {
     bool esp = true, aimbot = false, box = true, skeleton = false;
-    bool healthBar = true, names = true, distance = true, metal = false; // FIXED: added metal
+    bool healthBar = true, names = true, distance = true, metal = false;
     double fov = 240, smooth = 0.35, maxDistance = 300;
     std::string bone = "Head";
-    std::vector<std::string> playerClasses, healthFields, teamFields, localFields;
+    
+    bool noRecoil = false;
+    bool rapidFire = false;
+    float fireRate = 1.0f;
+    bool speedHack = false;
+    float speedMultiplier = 1.0f;
+    bool godMode = false;
+    float aimFov = 150.0f;
+
+    struct Offsets {
+        std::string transform = "transform";
+        std::vector<std::string> healthFields = {"health", "hp", "Hp"};
+        std::vector<std::string> teamFields = {"team", "Team", "teamId"};
+        std::vector<std::string> playerFields = {"Player", "PlayerNetwork", "Enemy"};
+        std::vector<std::string> localFields = {"localPlayer", "LocalPlayer", "myPlayer"};
+    } off;
 };
 
 extern FFCfg gCfg;
@@ -41,6 +62,11 @@ extern void *gPlayerClass;
 extern void *gCameraClass;
 extern std::vector<FFEntity> gEntities;
 extern std::mutex gEntMutex;
+
+extern void *gEntityList;
+extern FFMat4 gVP;
+extern bool gVPValid;
+extern void *gGetVP;
 
 extern "C" {
 void        *il2cpp_domain_get(void);
@@ -72,6 +98,7 @@ void  FFLog(NSString *fmt, ...);
 
 bool  FFResolveIL2CPP(void);
 void *FFFindClass(const char *ns, const char *name);
+void *FFFindClassByFields(const std::vector<std::string> &fields);
 void *FFFieldOffset(void *klass, const std::vector<std::string> &names);
 void *FFObjectClass(void *obj);
 void *FFInvoke(void *m, void *obj, void **p);
@@ -86,5 +113,5 @@ void  FFAimTick(void);
 void  FFSendDrag(CGPoint from, CGPoint to, int steps);
 
 void  FFStartOverlay(void);
-void  FFStartMetalOverlay(void); // FIXED: added declaration
+void  FFStartMetalOverlay(void);
 void  FFRefreshOverlay(void);
