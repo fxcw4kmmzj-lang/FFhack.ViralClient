@@ -197,13 +197,23 @@ static void BuildWindow(UIWindow * __strong *out, UIViewController *vc, CGFloat 
     *out = w;
 }
 
+static void ShowOverlayNow(void) {
+    // ESP layer: never intercepts touches, so the game stays fully usable.
+    BuildWindow(&gWin, [FFESPVC new], UIWindowLevelAlert + 100, NO);
+    // Menu layer: holds the floating icon + panel.
+    BuildWindow(&gMenuWin, [FFMenuVC new], UIWindowLevelAlert + 101, YES);
+    FFLog(@"overlay up (esp=%d menu=%d)", gWin != nil, gMenuWin != nil);
+}
+
 void FFStartOverlay(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
-        // ESP layer: never intercepts touches, so the game stays fully usable.
-        BuildWindow(&gWin, [FFESPVC new], UIWindowLevelAlert + 100, NO);
-        // Menu layer: holds the floating icon + panel.
-        BuildWindow(&gMenuWin, [FFMenuVC new], UIWindowLevelAlert + 101, YES);
-        FFLog(@"overlay up");
+        // The scene may not exist yet while the dylib constructor runs early.
+        for (int i = 0; i < 100; i++) {
+            UIWindowScene *sc = (UIWindowScene *)UIApplication.sharedApplication.connectedScenes.allObjects.firstObject;
+            if (sc && sc.activationState != UISceneActivationStateUnattached) { ShowOverlayNow(); return; }
+            usleep(200000);
+        }
+        ShowOverlayNow();
     });
 }
 
