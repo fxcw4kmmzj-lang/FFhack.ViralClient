@@ -52,7 +52,7 @@ struct ContentView: View {
                 }
 
                 Section {
-                    DisclosureGroup("Advanced (names & bones)", isOn: $showAdvanced) {
+                    DisclosureGroup("Advanced (names & bones)", isExpanded: $showAdvanced) {
                         TextField("Bone", text: $model.cfg.bone)
                         TextField("Player classes", text: Binding(
                             get: { model.cfg.playerClasses.joined(separator: ",") },

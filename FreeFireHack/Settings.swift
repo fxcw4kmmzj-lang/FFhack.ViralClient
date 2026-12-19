@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import UIKit
 
 /// Mirrors the dylib's ffhack.json. Written to Documents so the injected
 /// tweak reads the same file the user edits here.
