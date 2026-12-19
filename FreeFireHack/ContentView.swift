@@ -42,6 +42,7 @@ struct ContentView: View {
                 }.disabled(!model.dylibPresent)
 
                 Section {
+                    Button("Apply settings to game", action: model.pushToGame)
                     Button("Launch Free Fire", action: model.launch)
                     Button("Re-run diagnostics", action: model.refresh)
                     Button("Write config file", action: model.exportConfig)

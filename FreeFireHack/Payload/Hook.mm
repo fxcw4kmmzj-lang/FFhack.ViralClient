@@ -10,7 +10,8 @@ static int gTick = 0;
 - (void)frame:(CADisplayLink *)l {
     if (!gReady) return;
     gTick++;
-    if (gTick % 2 == 0) FFCollect();
+    if (gTick % 2 == 0 && (gCameraClass && gPlayerClass)) FFCollect();
+    else if (gTick % 40 == 0 && !gPlayerClass) FFResolveGame();
     FFRefreshOverlay();
     FFAimTick();
 }
@@ -28,12 +29,10 @@ static void Boot(void) {
         }
         if (!FFResolveIL2CPP()) { FFLog(@"il2cpp never resolved"); return; }
 
-        int t2 = 0;
-        while (t2++ < 120) {
-            FFResolveGame();
-            if (gCameraClass && gPlayerClass) break;
-            usleep(500000);
-        }
+        FFPullSharedConfig();
+        FFResolveGame();
+        // Show the overlay / floating icon even if the game classes have not
+        // been located yet; the ticker keeps retrying FFResolveGame().
         gReady = true;
         FFStartOverlay();
         gTicker = [FFTicker new];

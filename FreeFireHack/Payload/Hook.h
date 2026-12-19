@@ -68,6 +68,7 @@ void        *il2cpp_string_new(const char *);
 
 void  FFLoadConfig(void);
 void  FFSaveConfig(void);
+void  FFPullSharedConfig(void);
 void  FFLog(NSString *fmt, ...);
 
 bool  FFResolveIL2CPP(void);

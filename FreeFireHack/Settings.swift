@@ -81,6 +81,18 @@ final class HackModel: ObservableObject {
         status = "Config written to Documents/ffhack.json"
     }
 
+    /// Sends the current config to the game through the shared pasteboard;
+    /// the dylib reads it at launch (apps are sandboxed from each other).
+    func pushToGame() {
+        cfg.save()
+        guard let d = try? JSONEncoder().encode(cfg),
+              let json = String(data: d, encoding: .utf8) else {
+            status = "Could not encode config"; return
+        }
+        UIPasteboard.general.string = "FFHACKCFG:" + json
+        status = "Settings sent — now press Launch Free Fire"
+    }
+
     private func scheduleSync() {
         syncTask?.cancel()
         syncTask = Task { try? await Task.sleep(nanoseconds: 400_000_000); self.cfg.save() }

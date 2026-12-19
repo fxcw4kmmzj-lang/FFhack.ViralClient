@@ -53,6 +53,23 @@ void FFLoadConfig(void) {
     FFLog(@"config loaded");
 }
 
+// Companion app -> game bridge. The two apps are sandboxed apart, so the
+// companion copies its ffhack.json into the shared pasteboard; the dylib
+// picks it up at launch and saves it into Free Fire's own Documents.
+static NSString *const kSharedPrefix = @"FFHACKCFG:";
+
+void FFPullSharedConfig(void) {
+    NSString *s = UIPasteboard.generalPasteboard.string;
+    if (![s isKindOfClass:NSString.class] || ![s hasPrefix:kSharedPrefix]) return;
+    NSString *json = [s substringFromIndex:kSharedPrefix.length];
+    NSData *d = [json dataUsingEncoding:NSUTF8StringEncoding];
+    NSDictionary *obj = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
+    if (![obj isKindOfClass:NSDictionary.class]) return;
+    [d writeToFile:CfgPath() atomically:YES];
+    FFLoadConfig();
+    FFLog(@"config received from companion app");
+}
+
 void FFSaveConfig(void) {
     NSDictionary *d = @{
         @"esp": @(gCfg.esp), @"aimbot": @(gCfg.aimbot), @"box": @(gCfg.box),
