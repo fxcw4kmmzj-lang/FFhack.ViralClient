@@ -158,12 +158,12 @@ struct TabBarButton: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .background(
-            isSelected ?
             LinearGradient(
                 colors: [Color(red: 0.95, green: 0.3, blue: 0.6).opacity(0.15), Color(red: 0.6, green: 0.3, blue: 0.95).opacity(0.15)],
                 startPoint: .leading,
                 endPoint: .trailing
-            ) : Color.clear
+            )
+            .opacity(isSelected ? 1.0 : 0.0)
         )
     }
 }
