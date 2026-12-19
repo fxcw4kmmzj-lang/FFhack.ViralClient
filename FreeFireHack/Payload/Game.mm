@@ -90,7 +90,7 @@ void FFCollect(void){
             CGPoint hs; FFWorldToScreen(head,&hs);
             float boxH=sp.y-hs.y; if(boxH<20)boxH=20; float boxW=boxH*0.45f;
             e.box=CGRectMake(sp.x-boxW/2,sp.y-boxH,boxW,boxH);
-            e.pos={sp.x,sp.y,0}; e.head={hs.x,hs.y,0};
+            e.pos={(float)sp.x,(float)sp.y,0}; e.head={(float)hs.x,(float)hs.y,0};
             if(gGetHealth){void*hp=il2cpp_runtime_invoke(gGetHealth,pl,nullptr,nullptr);e.health=hp?*(float*)hp:0;}
             if(gGetTeam){void*tp=il2cpp_runtime_invoke(gGetTeam,pl,nullptr,nullptr);e.team=tp?*(int*)tp:-1;}
             e.distance=hypotf(wp.x-camPos.x,wp.y-camPos.y);
