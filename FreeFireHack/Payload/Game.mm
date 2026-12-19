@@ -79,6 +79,7 @@ void FFCollect(void){
     updateVP();
     std::vector<FFEntity> next;
     int n=gEntityList?FFArrayLength(gEntityList):0;
+    FFVec3 camPos=FFGetPosition(gCamera);
     for(int i=0;i<n;i++){
         void*pl=FFArrayAt(gEntityList,i); if(!pl)continue;
         FFEntity e; e.obj=pl; e.valid=true;
@@ -89,11 +90,11 @@ void FFCollect(void){
             CGPoint hs; FFWorldToScreen(head,&hs);
             float boxH=sp.y-hs.y; if(boxH<20)boxH=20; float boxW=boxH*0.45f;
             e.box=CGRectMake(sp.x-boxW/2,sp.y-boxH,boxW,boxH);
-            e.pos=sp; e.head=hs;
+            e.pos={sp.x,sp.y,0}; e.head={hs.x,hs.y,0};
             if(gGetHealth){void*hp=il2cpp_runtime_invoke(gGetHealth,pl,nullptr,nullptr);e.health=hp?*(float*)hp:0;}
             if(gGetTeam){void*tp=il2cpp_runtime_invoke(gGetTeam,pl,nullptr,nullptr);e.team=tp?*(int*)tp:-1;}
-            if(gCamera){FFVec3 cp=FFGetPosition(gCamera);e.distance=hypotf(wp.x-cp.x,wp.y-cp.y);}
-            e.visible=FFIsVisible(cp,wp);
+            e.distance=hypotf(wp.x-camPos.x,wp.y-camPos.y);
+            e.visible=FFIsVisible(camPos,wp);
         }
         if(e.valid&&e.distance<=gCfg.maxDistance)next.push_back(e);
     }
