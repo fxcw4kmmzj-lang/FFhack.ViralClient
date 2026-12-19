@@ -50,6 +50,7 @@ void *il2cpp_object_get_class(void*); void *il2cpp_string_new(const char*);
 }
 void FFLoadConfig(void); void FFSaveConfig(void); void FFPullSharedConfig(void); void FFLog(NSString*,...);
 bool FFResolveIL2CPP(void); void *FFFindClass(const char*,const char*);
+void *FFFindClassByFields(const std::vector<std::string>&);
 void *FFFieldOffset(void*,const std::vector<std::string>&); void *FFObjectClass(void*);
 void *FFInvoke(void*,void*,void**); void *FFString(const char*);
 int32_t FFArrayLength(void*); void *FFArrayAt(void*,int);
@@ -63,3 +64,4 @@ bool FFAttachTask(pid_t); size_t FFMachRead(void*,void*,size_t); size_t FFMachWr
 void *FFScanPattern(void*,size_t,const uint8_t*,const char*); void *FFFindPointerChain(void*,const std::vector<size_t>&);
 void *FFGrabScreenshotIOSurface(void);
 void FFDisableTLSPinning(void); void *FFHookFunction(void*,void*,void**);
+void FFInstallNoRecoilHook(void);
