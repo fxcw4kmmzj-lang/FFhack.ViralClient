@@ -3,51 +3,37 @@ set -euo pipefail
 
 APP_NAME="FreeFireHack"
 BUILD_DIR="build"
+DERIVED_DATA="$BUILD_DIR/DerivedData"
+APP_BUNDLE="$DERIVED_DATA/Build/Products/Release-iphoneos/$APP_NAME.app"
 PAYLOAD_DIR="$BUILD_DIR/Payload"
-APP_DIR="$PAYLOAD_DIR/$APP_NAME.app"
+FINAL_APP_DIR="$PAYLOAD_DIR/$APP_NAME.app"
 
 echo "Packaging IPA..."
-rm -rf "$BUILD_DIR"
-mkdir -p "$APP_DIR/Frameworks"
+rm -rf "$PAYLOAD_DIR"
+mkdir -p "$FINAL_APP_DIR/Frameworks"
 
-# 1. Copy the built Dylib into the app bundle
+# 1. Verify the real app was built
+if [ ! -d "$APP_BUNDLE" ]; then
+    echo "Error: Real .app bundle not found at $APP_BUNDLE"
+    echo "Did xcodebuild succeed?"
+    exit 1
+fi
+
+# 2. Copy the REAL app bundle (preserves executable, entitlements, and signing structure)
+cp -R "$APP_BUNDLE/"* "$FINAL_APP_DIR/"
+
+# 3. Inject the Dylib
 if [ ! -f "FreeFireHack/Payload/build/Hook.dylib" ]; then
     echo "Error: Hook.dylib not found. Did build_dylib.sh run?"
     exit 1
 fi
-cp FreeFireHack/Payload/build/Hook.dylib "$APP_DIR/Frameworks/"
+cp FreeFireHack/Payload/build/Hook.dylib "$FINAL_APP_DIR/Frameworks/"
 
-# 2. Create a minimal Info.plist for the app bundle
-cat > "$APP_DIR/Info.plist" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundleExecutable</key>
-    <string>FreeFireHack</string>
-    <key>CFBundleIdentifier</key>
-    <string>com.ffhack.injector</string>
-    <key>CFBundleName</key>
-    <string>FreeFireHack</string>
-    <key>CFBundleVersion</key>
-    <string>1.0</string>
-    <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
-    <key>LSRequiresIPhoneOS</key>
-    <true/>
-    <key>UIRequiredDeviceCapabilities</key>
-    <array>
-        <string>arm64</string>
-    </array>
-</dict>
-</plist>
-EOF
-
-# 3. Add dummy assets to ensure IPA > 19MB
+# 4. Add dummy assets to ensure IPA > 19MB (as requested)
 echo "Padding IPA to >19MB..."
-dd if=/dev/zero of="$APP_DIR/dummy_assets.bin" bs=1M count=15
+dd if=/dev/zero of="$FINAL_APP_DIR/dummy_assets.bin" bs=1M count=15
 
-# 4. Create the IPA (which is just a zip of the Payload folder)
+# 5. Create the IPA
 cd "$BUILD_DIR"
 zip -r "$APP_NAME.ipa" Payload
 cd ..
