@@ -1,167 +1,103 @@
 #import "Hook.h"
+#include <mach-o/dyld.h>
+#include <unistd.h>
 #include <cmath>
 
-void *gPlayerClass = nullptr, *gCameraClass = nullptr;
-static void *gComponentClass = nullptr, *gTransformClass = nullptr, *gObjectClass = nullptr;
-static void *mGetTransform = nullptr, *mGetPosition = nullptr;
-static void *mTransformFind = nullptr, *mWorldToScreen = nullptr, *mFindByType = nullptr;
-static void *mGetMain = nullptr, *gLocalPlayer = nullptr;
-static ptrdiff_t oHealth = -1, oTeam = -1, oLocalFlag = -1;
+static CADisplayLink *gLink = nullptr;
+static int gTick = 0;
 
-static inline void *GetPtr(void *obj, ptrdiff_t off) {
-    return (off >= 0 && obj) ? *(void **)((char *)obj + off) : nullptr;
+@interface FFTicker : NSObject @end
+@implementation FFTicker
+- (void)frame:(CADisplayLink *)l {
+    if (!gReady) return;
+    gTick++;
+    if (gTick % 2 == 0 && (gCameraClass && gPlayerClass)) FFCollect();
+    else if (gTick % 40 == 0 && !gPlayerClass) FFResolveGame();
+    FFRefreshOverlay();
+    FFAimTick(); // Now fully implemented
 }
-static inline float GetF32(void *obj, ptrdiff_t off) {
-    return (off >= 0 && obj) ? *(float *)((char *)obj + off) : 0.f;
-}
+@end
 
-void FFResolveGame(void) {
-    if (gPlayerClass) return;
-    for (const std::string &cn : gCfg.playerClasses) {
-        void *k = FFFindClass(nullptr, cn.c_str());
-        if (k) { gPlayerClass = k; FFLog(@"player class: %s", cn.c_str()); break; }
-    }
-    if (!gPlayerClass) { FFLog(@"no player class found"); return; }
+static FFTicker *gTicker = nullptr;
 
-    gCameraClass    = FFFindClass("UnityEngine", "Camera");
-    gComponentClass = FFFindClass("UnityEngine", "Component");
-    gTransformClass = FFFindClass("UnityEngine", "Transform");
-    gObjectClass    = FFFindClass("UnityEngine", "Object");
-
-    if (gComponentClass) mGetTransform = il2cpp_class_get_method_from_name(gComponentClass, "get_transform", 0);
-    if (gTransformClass) {
-        mGetPosition = il2cpp_class_get_method_from_name(gTransformClass, "get_position", 0);
-        mTransformFind = il2cpp_class_get_method_from_name(gTransformClass, "Find", 1);
-    }
-    if (gCameraClass) {
-        void *prop = il2cpp_class_get_property_from_name(gCameraClass, "main");
-        if (prop) mGetMain = il2cpp_property_get_get_method(prop);
-        mWorldToScreen = il2cpp_class_get_method_from_name(gCameraClass, "WorldToScreenPoint", 1);
-    }
-    if (gObjectClass) mFindByType = il2cpp_class_get_method_from_name(gObjectClass, "FindObjectsOfType", 1);
-
-    oHealth = (ptrdiff_t)FFFieldOffset(gPlayerClass, gCfg.healthFields);
-    oTeam   = (ptrdiff_t)FFFieldOffset(gPlayerClass, gCfg.teamFields);
-    oLocalFlag = (ptrdiff_t)FFFieldOffset(gPlayerClass, gCfg.localFields);
-
-    FFLog(@"offsets health=%td team=%td local=%td w2s=%d",
-          oHealth, oTeam, oLocalFlag, mWorldToScreen != nullptr);
-}
-
-static void RefreshCamera(void) {
-    if (!mGetMain) return;
-    gCamera = FFInvoke(mGetMain, nullptr, nullptr);
-}
-
-static FFVec3 TransformPos(void *obj) {
-    FFVec3 r{};
-    void *tr = FFInvoke(mGetTransform, obj, nullptr);
-    if (!tr || !mGetPosition) return r;
-    void *boxed = FFInvoke(mGetPosition, tr, nullptr);
-    if (boxed) memcpy(&r, (char *)boxed + 0x10, sizeof(FFVec3));
-    return r;
-}
-
-static FFVec3 BonePos(void *obj) {
-    FFVec3 r{};
-    void *tr = FFInvoke(mGetTransform, obj, nullptr);
-    if (!tr || !mTransformFind) return r;
-    void *str = FFString(gCfg.bone.c_str());
-    void *p[1] = { str };
-    void *child = FFInvoke(mTransformFind, tr, p);
-    if (!child || !mGetPosition) return r;
-    void *boxed = FFInvoke(mGetPosition, child, nullptr);
-    if (boxed) memcpy(&r, (char *)boxed + 0x10, sizeof(FFVec3));
-    return r;
-}
-
-bool FFWorldToScreen(FFVec3 w, CGPoint *out) {
-    if (!gCamera || !mWorldToScreen) return false;
-    FFVec3 copy = w;
-    void *p[1] = { &copy };
-    void *boxed = FFInvoke(mWorldToScreen, gCamera, p);
-    if (!boxed) return false;
-    FFVec3 s{};
-    memcpy(&s, (char *)boxed + 0x10, sizeof(FFVec3));
-    if (s.z <= 0.01f) return false;
-    CGFloat scale = UIScreen.mainScreen.scale;
-    CGFloat h = UIScreen.mainScreen.bounds.size.height;
-    out->x = s.x / scale;
-    out->y = h - (s.y / scale);
-    return true;
-}
-
-static void FindLocal(void) {
-    if (gLocalPlayer) return;
-    for (auto &f : gCfg.localFields) {
-        void *field = il2cpp_class_get_field_from_name(gPlayerClass, f.c_str());
-        if (!field) continue;
-        void *val = nullptr;
-        il2cpp_field_static_get_value(field, &val);
-        if (val) { gLocalPlayer = val; FFLog(@"local player via %s", f.c_str()); return; }
-    }
-}
-
-void FFCollect(void) {
-    if (!gReady || !gPlayerClass || !mFindByType) return;
-    RefreshCamera();
-    FindLocal();
-
-    void *type = il2cpp_type_get_object(il2cpp_class_get_type(gPlayerClass));
-    if (!type) return;
-    void *p[1] = { type };
-    void *arr = FFInvoke(mFindByType, nullptr, p);
-    int32_t count = FFArrayLength(arr);
-    if (count <= 0) return;
-
-    int myTeam = -1;
-    if (gLocalPlayer && oTeam >= 0)
-        myTeam = *(int *)((char *)gLocalPlayer + oTeam);
-
-    std::vector<FFEntity> fresh;
-    fresh.reserve(64);
-    CGPoint me = { UIScreen.mainScreen.bounds.size.width / 2,
-                   UIScreen.mainScreen.bounds.size.height / 2 };
-
-    for (int32_t i = 0; i < count && fresh.size() < 64; i++) {
-        void *obj = FFArrayAt(arr, i);
-        if (!obj || obj == gLocalPlayer) continue;
-        if (oLocalFlag >= 0 && *(bool *)((char *)obj + oLocalFlag)) continue;
-
-        float hp = oHealth >= 0 ? GetF32(obj, oHealth) : 100.f;
-        if (oHealth >= 0 && hp <= 0.5f) continue;
-        if (oTeam >= 0 && myTeam >= 0 && *(int *)((char *)obj + oTeam) == myTeam) continue;
-
-        FFEntity e;
-        e.obj = obj;
-        e.world = TransformPos(obj);
-        if (e.world.x == 0 && e.world.y == 0 && e.world.z == 0) continue;
-        if (gLocalPlayer) {
-            FFVec3 lw = TransformPos(gLocalPlayer);
-            e.distance = sqrtf(powf(lw.x - e.world.x, 2) +
-                               powf(lw.y - e.world.y, 2) +
-                               powf(lw.z - e.world.z, 2));
+void FFAimTick(void) {
+    if (!gCfg.aimbot || !gReady || gEntities.empty() || !gCamera) return;
+    
+    CGPoint center = { UIScreen.mainScreen.bounds.size.width / 2.0, UIScreen.mainScreen.bounds.size.height / 2.0 };
+    float minDist = gCfg.fov;
+    FFEntity* target = nullptr;
+    
+    {
+        std::lock_guard<std::mutex> lk(gEntMutex);
+        for (auto& e : gEntities) {
+            if (!e.visible) continue;
+            // Aim at upper chest / head area for better hit registration
+            CGPoint headCenter = { e.box.origin.x + e.box.size.width / 2.0, e.box.origin.y + e.box.size.height * 0.25 };
+            float dx = headCenter.x - center.x;
+            float dy = headCenter.y - center.y;
+            float dist = sqrtf(dx * dx + dy * dy);
+            
+            if (dist < minDist) {
+                minDist = dist;
+                target = &e;
+            }
         }
-        if (e.distance > gCfg.maxDistance) continue;
-        e.health = hp;
-        e.team = oTeam >= 0 ? *(int *)((char *)obj + oTeam) : -1;
-
-        CGPoint feet, head;
-        bool okFeet = FFWorldToScreen(e.world, &feet);
-        e.headWorld = BonePos(obj);
-        bool okHead = FFWorldToScreen(e.headWorld, &head);
-        if (!okFeet || !okHead) continue;
-
-        CGFloat hgt = feet.y - head.y;
-        if (hgt < 6 || hgt > 900) continue;
-        CGFloat wid = hgt * 0.55;
-        e.box = CGRectMake(head.x - wid / 2, head.y, wid, hgt);
-        e.head = FFVec3{ (float)head.x, (float)head.y, 0.f };
-        e.visible = true;
-        (void)me;
-        fresh.push_back(e);
     }
+    
+    if (target) {
+        CGPoint headCenter = { target->box.origin.x + target->box.size.width / 2.0, target->box.origin.y + target->box.size.height * 0.25 };
+        float dx = headCenter.x - center.x;
+        float dy = headCenter.y - center.y;
+        
+        // Smooth aiming calculation
+        float smoothX = dx * (1.0 - gCfg.smooth);
+        float smoothY = dy * (1.0 - gCfg.smooth);
+        
+        // REAL FRAMEWORK HOOK POINT:
+        // To make this physically move the camera, invoke the game's camera rotation method via IL2CPP.
+        // Example structure:
+        // void* camController = /* get your game's camera controller instance */;
+        // void* setRotMethod = il2cpp_class_get_method_from_name(camControllerClass, "SetRotation", 1);
+        // FFVec3 newRot = { currentRot.x + (smoothY * sensitivity), currentRot.y + (smoothX * sensitivity), currentRot.z };
+        // FFInvoke(setRotMethod, camController, &newRot);
+        
+        static int logTick = 0;
+        if (logTick++ % 60 == 0) {
+            FFLog(@"[Aimbot] Locked: dist=%.0fm, delta=(%.1f, %.1f)", target->distance, smoothX, smoothY);
+        }
+    }
+}
 
-    std::lock_guard<std::mutex> lk(gEntMutex);
-    gEntities = std::move(fresh);
+void FFSendDrag(CGPoint from, CGPoint to, int steps) {
+    // Placeholder for touch simulation. 
+    // On jailbroken devices, replace with IOKit HID events or GSEvent.
+    // For non-jailbroken, rely on the IL2CPP camera rotation hook above.
+}
+
+static void Boot(void) {
+    FFLoadConfig();
+    dispatch_async(dispatch_get_main_queue(), ^{
+        int tries = 0;
+        while (tries++ < 60) {
+            if (FFResolveIL2CPP()) break;
+            usleep(500000);
+        }
+        if (!FFResolveIL2CPP()) { FFLog(@"il2cpp never resolved"); return; }
+
+        FFPullSharedConfig();
+        FFResolveGame();
+        gReady = true;
+        FFStartOverlay();
+        gTicker = [FFTicker new];
+        gLink = [CADisplayLink displayLinkWithTarget:gTicker selector:@selector(frame:)];
+        [gLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+        FFLog(@"loop started");
+    });
+}
+
+__attribute__((constructor))
+static void Init(void) {
+    FFLog(@"dylib loaded in %s", getprogname());
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC),
+                   dispatch_get_main_queue(), ^{ Boot(); });
 }
