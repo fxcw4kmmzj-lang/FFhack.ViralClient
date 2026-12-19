@@ -1,5 +1,6 @@
 #import "Hook.h"
 #include <mach/mach.h>
+#include <mach-o/dyld.h>
 #include <dlfcn.h>
 #include <vector>
 
