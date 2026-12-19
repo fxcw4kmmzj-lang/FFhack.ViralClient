@@ -23,8 +23,14 @@ static id<MTLDevice>gDev; static id<MTLCommandQueue>gQ; static CAMetalLayer*gLay
             CGContextSetFillColorWithColor(c,[UIColor colorWithWhite:0 alpha:.6].CGColor);CGContextFillRect(c,bar);
             CGRect f=bar;f.size.height*=p;f.origin.y+=bar.size.height-f.size.height;
             CGContextSetFillColorWithColor(c,[UIColor colorWithHue:p*.33 saturation:1 brightness:1 alpha:1].CGColor);CGContextFillRect(c,f);}
-        if(gCfg.names){[NSString stringWithFormat:@"%.0f HP",e.health] drawAtPoint:{e.box.origin.x,e.box.origin.y-14} withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:10],NSForegroundColorAttributeName:col}];}
-        if(gCfg.distance){[NSString stringWithFormat:@"%.0fm",e.distance] drawAtPoint:{e.box.origin.x,CGRectGetMaxY(e.box)+2} withAttributes:@{NSFontAttributeName:[UIFont systemFontOfSize:9],NSForegroundColorAttributeName:col}];}
+        if(gCfg.names){
+            NSString*t=[NSString stringWithFormat:@"%.0f HP",e.health];
+            [t drawAtPoint:CGPointMake(e.box.origin.x,e.box.origin.y-14) withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:10],NSForegroundColorAttributeName:col}];
+        }
+        if(gCfg.distance){
+            NSString*t=[NSString stringWithFormat:@"%.0fm",e.distance];
+            [t drawAtPoint:CGPointMake(e.box.origin.x,CGRectGetMaxY(e.box)+2) withAttributes:@{NSFontAttributeName:[UIFont systemFontOfSize:9],NSForegroundColorAttributeName:col}];
+        }
     }
 }
 @end
@@ -73,18 +79,32 @@ void FFStartOverlay(void){ dispatch_async(dispatch_get_main_queue(),^{
 void FFRefreshOverlay(void){ dispatch_async(dispatch_get_main_queue(),^{
     UIView*v=[gWin.rootViewController.view viewWithTag:700];[v setNeedsDisplay];}); }
 
+@interface FFMetalView : UIView
++ (Class)layerClass { return [CAMetalLayer class]; }
+@end
+
 void FFStartMetalOverlay(void){
     gDev=MTLCreateSystemDefaultDevice(); if(!gDev)return; gQ=[gDev newCommandQueue];
-    gLayer=[CAMetalLayer layer]; gLayer.device=gDev; gLayer.pixelFormat=MTLPixelFormatBGRA8Unorm;
     dispatch_async(dispatch_get_main_queue(),^{
         UIWindowScene*sc=(UIWindowScene*)UIApplication.sharedApplication.connectedScenes.allObjects.firstObject;if(!sc)return;
         gMetalWin=[[UIWindow alloc] initWithWindowScene:sc];gMetalWin.frame=sc.coordinateSpace.bounds;
         gMetalWin.windowLevel=UIWindowLevelAlert+100;gMetalWin.backgroundColor=UIColor.clearColor;gMetalWin.hidden=NO;gMetalWin.userInteractionEnabled=NO;
-        UIView*root=[UIView new];root.layer=gLayer;[gMetalWin addSubview:root];
+        FFMetalView*root=[[FFMetalView alloc] initWithFrame:sc.coordinateSpace.bounds];
+        gLayer=(CAMetalLayer*)root.layer;
+        gLayer.device=gDev; gLayer.pixelFormat=MTLPixelFormatBGRA8Unorm;
         gLayer.drawableSize=sc.coordinateSpace.bounds.size;
+        [gMetalWin addSubview:root];
         NSTimer*t=[NSTimer scheduledTimerWithTimeInterval:1.0/60.0 repeats:YES block:^(NSTimer*){
             id<MTLDrawable>d=[gLayer nextDrawable];if(!d)return;
-            id<MTLTexture>tex=[MTLTexture textureWithDescriptor:[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:gLayer.drawableSize.width height:gLayer.drawableSize.height mipmapped:NO]];
-            (void)d;(void)tex; FFLog(@"metal frame");
+            id<MTLCommandBuffer>cb=[gQ commandBuffer];
+            id<MTLRenderPassDescriptor>rp=[MTLRenderPassDescriptor renderPassDescriptor];
+            rp.colorAttachments[0].texture=d.texture;
+            rp.colorAttachments[0].loadAction=MTLLoadActionClear;
+            rp.colorAttachments[0].clearColor=MTLClearColorMake(0,0,0,0);
+            rp.colorAttachments[0].storeAction=MTLStoreActionStore;
+            id<MTLRenderCommandEncoder>enc=[cb renderCommandEncoderWithDescriptor:rp];
+            [enc endEncoding];
+            [cb presentDrawable:d];
+            [cb commit];
         }]; (void)t; FFLog(@"metal overlay up");});
 }
