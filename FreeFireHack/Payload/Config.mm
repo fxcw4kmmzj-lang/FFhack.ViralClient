@@ -3,6 +3,10 @@
 FFCfg gCfg;
 bool gReady = false;
 void *gCamera = nullptr;
+void *gEntityList = nullptr;
+FFMat4 gVP{};
+bool gVPValid = false;
+void *gGetVP = nullptr;
 std::vector<FFEntity> gEntities;
 std::mutex gEntMutex;
 
@@ -43,15 +47,33 @@ void FFLoadConfig(void) {
     gCfg.healthBar = d[@"healthBar"] ? [d[@"healthBar"] boolValue] : true;
     gCfg.names = d[@"names"] ? [d[@"names"] boolValue] : true;
     gCfg.distance = d[@"distance"] ? [d[@"distance"] boolValue] : true;
-    gCfg.metal = d[@"metal"] ? [d[@"metal"] boolValue] : false; // FIXED
+    gCfg.metal = d[@"metal"] ? [d[@"metal"] boolValue] : false;
     gCfg.fov = d[@"fov"] ? [d[@"fov"] doubleValue] : 240;
     gCfg.smooth = d[@"smooth"] ? [d[@"smooth"] doubleValue] : 0.35;
     gCfg.maxDistance = d[@"maxDistance"] ? [d[@"maxDistance"] doubleValue] : 300;
     gCfg.bone = d[@"bone"] ? [d[@"bone"] UTF8String] : "Head";
-    gCfg.playerClasses = Vec(d, @"playerClasses", @[@"Player", @"PlayerNetwork", @"Enemy"]);
-    gCfg.healthFields  = Vec(d, @"healthFields",  @[@"health", @"hp", @"Hp"]);
-    gCfg.teamFields    = Vec(d, @"teamFields",    @[@"team", @"Team", @"teamId"]);
-    gCfg.localFields   = Vec(d, @"localFields",   @[@"localPlayer", @"LocalPlayer", @"myPlayer"]);
+    
+    gCfg.noRecoil = d[@"noRecoil"] ? [d[@"noRecoil"] boolValue] : false;
+    gCfg.rapidFire = d[@"rapidFire"] ? [d[@"rapidFire"] boolValue] : false;
+    gCfg.fireRate = d[@"fireRate"] ? [d[@"fireRate"] floatValue] : 1.0f;
+    gCfg.speedHack = d[@"speedHack"] ? [d[@"speedHack"] boolValue] : false;
+    gCfg.speedMultiplier = d[@"speedMultiplier"] ? [d[@"speedMultiplier"] floatValue] : 1.0f;
+    gCfg.godMode = d[@"godMode"] ? [d[@"godMode"] boolValue] : false;
+    gCfg.aimFov = d[@"aimFov"] ? [d[@"aimFov"] floatValue] : 150.0f;
+
+    NSDictionary *offDict = d[@"off"];
+    if ([offDict isKindOfClass:NSDictionary.class]) {
+        gCfg.off.transform = offDict[@"transform"] ? [offDict[@"transform"] UTF8String] : "transform";
+        gCfg.off.healthFields = Vec(offDict, @"healthFields", @[@"health", @"hp", @"Hp"]);
+        gCfg.off.teamFields = Vec(offDict, @"teamFields", @[@"team", @"Team", @"teamId"]);
+        gCfg.off.playerFields = Vec(offDict, @"playerFields", @[@"Player", @"PlayerNetwork", @"Enemy"]);
+        gCfg.off.localFields = Vec(offDict, @"localFields", @[@"localPlayer", @"LocalPlayer", @"myPlayer"]);
+    } else {
+        gCfg.off.healthFields = Vec(d, @"healthFields", @[@"health", @"hp", @"Hp"]);
+        gCfg.off.teamFields = Vec(d, @"teamFields", @[@"team", @"Team", @"teamId"]);
+        gCfg.off.playerFields = Vec(d, @"playerClasses", @[@"Player", @"PlayerNetwork", @"Enemy"]);
+        gCfg.off.localFields = Vec(d, @"localFields", @[@"localPlayer", @"LocalPlayer", @"myPlayer"]);
+    }
     FFLog(@"config loaded");
 }
 
@@ -74,11 +96,20 @@ void FFSaveConfig(void) {
         @"esp": @(gCfg.esp), @"aimbot": @(gCfg.aimbot), @"box": @(gCfg.box),
         @"skeleton": @(gCfg.skeleton), @"healthBar": @(gCfg.healthBar),
         @"names": @(gCfg.names), @"distance": @(gCfg.distance),
-        @"metal": @(gCfg.metal), // FIXED
+        @"metal": @(gCfg.metal),
         @"fov": @(gCfg.fov), @"smooth": @(gCfg.smooth), @"maxDistance": @(gCfg.maxDistance),
         @"bone": [NSString stringWithUTF8String:gCfg.bone.c_str()],
-        @"playerClasses": Arr(gCfg.playerClasses), @"healthFields": Arr(gCfg.healthFields),
-        @"teamFields": Arr(gCfg.teamFields), @"localFields": Arr(gCfg.localFields)
+        @"noRecoil": @(gCfg.noRecoil), @"rapidFire": @(gCfg.rapidFire),
+        @"fireRate": @(gCfg.fireRate), @"speedHack": @(gCfg.speedHack),
+        @"speedMultiplier": @(gCfg.speedMultiplier), @"godMode": @(gCfg.godMode),
+        @"aimFov": @(gCfg.aimFov),
+        @"off": @{
+            @"transform": [NSString stringWithUTF8String:gCfg.off.transform.c_str()],
+            @"healthFields": Arr(gCfg.off.healthFields),
+            @"teamFields": Arr(gCfg.off.teamFields),
+            @"playerFields": Arr(gCfg.off.playerFields),
+            @"localFields": Arr(gCfg.off.localFields)
+        }
     };
     NSData *out = [NSJSONSerialization dataWithJSONObject:d options:NSJSONWritingPrettyPrinted error:nil];
     [out writeToFile:CfgPath() atomically:YES];
