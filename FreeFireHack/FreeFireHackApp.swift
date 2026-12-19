@@ -1,9 +1,12 @@
 import SwiftUI
 
 @main
-struct FFHackApp: App {
-    @StateObject private var model = HackModel()
+struct FreeFireHackApp: App {
     var body: some Scene {
-        WindowGroup { ContentView().environmentObject(model) }
+        WindowGroup {
+            ContentView()
+                .preferredColorScheme(.dark)
+                .statusBar(hidden: false)
+        }
     }
 }
