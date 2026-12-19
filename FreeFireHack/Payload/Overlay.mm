@@ -1,4 +1,4 @@
-#import "Hook.h"
+#import <Metal/Metal.h>\n#import "Hook.h"
 #include <vector>
 #include <mutex>
 static UIWindow*gWin=nullptr,*gMenuWin=nullptr,*gMetalWin=nullptr;
