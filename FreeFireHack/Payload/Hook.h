@@ -26,6 +26,7 @@ struct FFOffsets {
 };
 struct FFCfg {
     bool esp=true,aimbot=false,box=true,skeleton=false,healthBar=true,names=true,distance=true,visCheck=false,metal=false;
+    bool noRecoil=true,speedHack=false,rapidFire=false,magicBullet=false;
     double fov=240,smooth=0.35,maxDistance=300,aimFov=120; std::string bone="Head"; FFOffsets off;
 };
 extern FFCfg gCfg; extern bool gReady;
