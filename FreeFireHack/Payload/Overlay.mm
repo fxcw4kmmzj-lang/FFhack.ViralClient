@@ -81,7 +81,7 @@ static void ApplyConfigFromMenu(void) { FFSaveConfig(); }
     UILabel *t = [[UILabel alloc] initWithFrame:CGRectMake(10, 6, 150, 18)];
     t.text = @"FFHACK 2.0  ⋮⋮";
     t.font = [UIFont boldSystemFontOfSize:12];
-    t.textColor = .white;
+    t.textColor = [UIColor whiteColor];
     [self addSubview:t];
     self.head = t;
 
@@ -89,7 +89,7 @@ static void ApplyConfigFromMenu(void) { FFSaveConfig(); }
     __block CGFloat y = 30;
     for (NSString *n in names) {
         UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(10, y, 70, 24)];
-        l.text = n; l.font = [UIFont systemFontOfSize:11]; l.textColor = .white;
+        l.text = n; l.font = [UIFont systemFontOfSize:11]; l.textColor = [UIColor whiteColor];
         UISwitch *s = [[UISwitch alloc] initWithFrame:CGRectMake(86, y - 2, 51, 28)];
         s.transform = CGAffineTransformMakeScale(0.62, 0.62);
         BOOL *slot = nullptr;

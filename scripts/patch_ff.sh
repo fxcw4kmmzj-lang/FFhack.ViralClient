@@ -5,6 +5,7 @@ IN=$1; OUT=$2
 W=$(mktemp -d); unzip -q "$IN" -d "$W"
 APP=$(find "$W/Payload" -maxdepth 1 -name '*.app' | head -1)
 BIN="$APP/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")"
+mkdir -p "$APP/Frameworks"
 cp FreeFireHack/Payload/build/Hook.dylib "$APP/Frameworks/Hook.dylib"
 insert_dylib --inplace --weak --strip-codesig '@rpath/Hook.dylib' "$BIN"
 ENT=FreeFireHack/Payload/ffhack.entitlements

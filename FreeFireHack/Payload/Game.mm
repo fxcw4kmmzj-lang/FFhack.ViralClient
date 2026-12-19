@@ -1,7 +1,7 @@
 #import "Hook.h"
 #include <cmath>
 
-static void *gPlayerClass = nullptr, *gCameraClass = nullptr;
+void *gPlayerClass = nullptr, *gCameraClass = nullptr;
 static void *gComponentClass = nullptr, *gTransformClass = nullptr, *gObjectClass = nullptr;
 static void *mGetTransform = nullptr, *mGetPosition = nullptr;
 static void *mTransformFind = nullptr, *mWorldToScreen = nullptr, *mFindByType = nullptr;
@@ -17,13 +17,9 @@ static inline float GetF32(void *obj, ptrdiff_t off) {
 
 void FFResolveGame(void) {
     if (gPlayerClass) return;
-    void *core = nullptr;
-    size_t n = 0;
-    void **asms = il2cpp_domain_get_assemblies(il2cpp_domain_get(), &n);
-
-    for (const char *cn : gCfg.playerClasses) {
-        void *k = FFFindClass(nullptr, cn);
-        if (k) { gPlayerClass = k; FFLog(@"player class: %s", cn); break; }
+    for (const std::string &cn : gCfg.playerClasses) {
+        void *k = FFFindClass(nullptr, cn.c_str());
+        if (k) { gPlayerClass = k; FFLog(@"player class: %s", cn.c_str()); break; }
     }
     if (!gPlayerClass) { FFLog(@"no player class found"); return; }
 
@@ -31,7 +27,6 @@ void FFResolveGame(void) {
     gComponentClass = FFFindClass("UnityEngine", "Component");
     gTransformClass = FFFindClass("UnityEngine", "Transform");
     gObjectClass    = FFFindClass("UnityEngine", "Object");
-    (void)core; (void)asms;
 
     if (gComponentClass) mGetTransform = il2cpp_class_get_method_from_name(gComponentClass, "get_transform", 0);
     if (gTransformClass) {

@@ -3,6 +3,8 @@
 FFCfg gCfg;
 bool gReady = false;
 void *gCamera = nullptr;
+std::vector<FFEntity> gEntities;
+std::mutex gEntMutex;
 
 static NSString *CfgPath(void) {
     return [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject
@@ -22,9 +24,16 @@ static std::vector<std::string> Vec(NSDictionary *d, NSString *k, NSArray *def) 
     return v;
 }
 
+static NSArray *Arr(const std::vector<std::string> &v) {
+    NSMutableArray *a = [NSMutableArray array];
+    for (auto &s : v) [a addObject:[NSString stringWithUTF8String:s.c_str()]];
+    return a;
+}
+
 void FFLoadConfig(void) {
     NSDictionary *d = [NSJSONSerialization JSONObjectWithData:
-                       [NSData dataWithContentsOfFile:CfgPath()] ?: [NSData data] options:0 error:nil];
+                       ([NSData dataWithContentsOfFile:CfgPath()] ?: [NSData data])
+                       options:0 error:nil];
     if (![d isKindOfClass:NSDictionary.class]) d = @{};
     gCfg.esp = d[@"esp"] ? [d[@"esp"] boolValue] : true;
     gCfg.aimbot = d[@"aimbot"] ? [d[@"aimbot"] boolValue] : false;
@@ -35,4 +44,25 @@ void FFLoadConfig(void) {
     gCfg.distance = d[@"distance"] ? [d[@"distance"] boolValue] : true;
     gCfg.fov = d[@"fov"] ? [d[@"fov"] doubleValue] : 240;
     gCfg.smooth = d[@"smooth"] ? [d[@"smooth"] doubleValue] : 0.35;
-    gCfg.maxDistance = d[@"maxDistance"] ?
+    gCfg.maxDistance = d[@"maxDistance"] ? [d[@"maxDistance"] doubleValue] : 300;
+    gCfg.bone = d[@"bone"] ? [d[@"bone"] UTF8String] : "Head";
+    gCfg.playerClasses = Vec(d, @"playerClasses", @[@"Player", @"PlayerNetwork", @"Enemy"]);
+    gCfg.healthFields  = Vec(d, @"healthFields",  @[@"health", @"hp", @"Hp"]);
+    gCfg.teamFields    = Vec(d, @"teamFields",    @[@"team", @"Team", @"teamId"]);
+    gCfg.localFields   = Vec(d, @"localFields",   @[@"localPlayer", @"LocalPlayer", @"myPlayer"]);
+    FFLog(@"config loaded");
+}
+
+void FFSaveConfig(void) {
+    NSDictionary *d = @{
+        @"esp": @(gCfg.esp), @"aimbot": @(gCfg.aimbot), @"box": @(gCfg.box),
+        @"skeleton": @(gCfg.skeleton), @"healthBar": @(gCfg.healthBar),
+        @"names": @(gCfg.names), @"distance": @(gCfg.distance),
+        @"fov": @(gCfg.fov), @"smooth": @(gCfg.smooth), @"maxDistance": @(gCfg.maxDistance),
+        @"bone": [NSString stringWithUTF8String:gCfg.bone.c_str()],
+        @"playerClasses": Arr(gCfg.playerClasses), @"healthFields": Arr(gCfg.healthFields),
+        @"teamFields": Arr(gCfg.teamFields), @"localFields": Arr(gCfg.localFields)
+    };
+    NSData *out = [NSJSONSerialization dataWithJSONObject:d options:NSJSONWritingPrettyPrinted error:nil];
+    [out writeToFile:CfgPath() atomically:YES];
+}

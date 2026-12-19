@@ -1,29 +1,6 @@
 #import "Hook.h"
 #include <dlfcn.h>
 
-extern "C" {
-void        *il2cpp_domain_get(void);
-void        *il2cpp_thread_attach(void *);
-void       **il2cpp_domain_get_assemblies(void *, size_t *);
-void        *il2cpp_assembly_get_image(void *);
-size_t       il2cpp_image_get_class_count(void *);
-void        *il2cpp_image_get_class(void *, size_t);
-const char  *il2cpp_class_get_name(void *);
-const char  *il2cpp_class_get_namespace(void *);
-void        *il2cpp_class_from_name(void *, const char *, const char *);
-void        *il2cpp_class_get_field_from_name(void *, const char *);
-size_t       il2cpp_field_get_offset(void *);
-void         il2cpp_field_static_get_value(void *, void *);
-void        *il2cpp_class_get_method_from_name(void *, const char *, int);
-void        *il2cpp_class_get_property_from_name(void *, const char *);
-void        *il2cpp_property_get_get_method(void *);
-void        *il2cpp_class_get_type(void *);
-void        *il2cpp_type_get_object(void *);
-void        *il2cpp_runtime_invoke(void *, void *, void **, void **);
-void        *il2cpp_object_get_class(void *);
-void        *il2cpp_string_new(const char *);
-}
-
 struct Il2 {
     void *h = nullptr;
     decltype(&il2cpp_domain_get) domain_get;
