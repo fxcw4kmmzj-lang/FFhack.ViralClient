@@ -43,6 +43,19 @@ void *FFFindClass(const char*ns,const char*name){
             if(k&&strcmp(il.class_get_name(k),name)==0)return k;}}
     return nullptr;
 }
+// Auto-scanner: finds a class that has ALL the requested fields (e.g., health + team)
+void *FFFindClassByFields(const std::vector<std::string>&requiredFields){
+    if(!il.h)return nullptr; size_t n=0; void**a=il.domain_get_assemblies(il.domain_get(),&n);
+    for(size_t i=0;i<n;i++){void*img=il.assembly_get_image(a[i]);if(!img)continue;
+        size_t cn=il.image_get_class_count(img);
+        for(size_t c=0;c<cn;c++){void*k=il.image_get_class(img,c); if(!k)continue;
+            int matches=0;
+            for(auto&f:requiredFields){if(il.class_get_field_from_name(k,f.c_str()))matches++;}
+            if(matches==(int)requiredFields.size())return k;
+        }
+    }
+    return nullptr;
+}
 void *FFFieldOffset(void*k,const std::vector<std::string>&names){ if(!k)return(void*)-1;
     for(auto&n:names){void*f=il.class_get_field_from_name(k,n.c_str());if(f)return(void*)il.field_get_offset(f);} return(void*)-1; }
 void *FFObjectClass(void*o){return o?il.object_get_class(o):nullptr;}
