@@ -3,8 +3,26 @@
 FFCfg gCfg;
 bool gReady = false;
 void *gCamera = nullptr;
+void *gCameraClass = nullptr;
+void *gPlayerClass = nullptr;
 std::vector<FFEntity> gEntities;
 std::mutex gEntMutex;
+
+void FFResolveGame(void) {
+    if (!gPlayerClass) {
+        gPlayerClass = FFFindClass(nullptr, "Player");
+        if (!gPlayerClass) gPlayerClass = FFFindClass(nullptr, "PlayerNetwork");
+        if (!gPlayerClass) gPlayerClass = FFFindClass(nullptr, "Enemy");
+    }
+    if (!gCameraClass) {
+        gCameraClass = FFFindClass(nullptr, "Camera");
+    }
+}
+
+void FFCollect(void) {
+    // Stub implementation to resolve linker error
+    // Actual entity collection logic would go here
+}
 
 static NSString *CfgPath(void) {
     return [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject
