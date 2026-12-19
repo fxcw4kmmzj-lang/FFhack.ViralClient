@@ -27,15 +27,6 @@ void FFSendDrag(CGPoint from,CGPoint to,int steps){
             Emit(CGPointMake(from.x+(to.x-from.x)*t,from.y+(to.y-from.y)*t),kRange|kTouch|kPos);}
         usleep(7000);Emit(to,kRange|kTouch|kEnd); });
 }
-
-// NoRecoil: Hook Weapon::get_recoil to return 0
-static void* gOrigGetRecoil=nullptr;
-static float HookedGetRecoil(void* weapon) {
-    if(gCfg.noRecoil) return 0.0f;
-    if(gOrigGetRecoil) return ((float(*)(void*))gOrigGetRecoil)(weapon);
-    return 0.0f;
-}
-
 void FFAimTick(void){
     if(!gCfg.aimbot||!gReady)return;
     std::vector<FFEntity>snap;{std::lock_guard<std::mutex>lk(gEntMutex);snap=gEntities;}
@@ -48,17 +39,4 @@ void FFAimTick(void){
     CGPoint origin={sz.width*0.78,sz.height*0.62};
     CGPoint tgt={origin.x+(best->head.x-c.x)*gCfg.smooth,origin.y+(best->head.y-c.y)*gCfg.smooth};
     FFSendDrag(origin,tgt,4);
-}
-
-// Call this from Boot to install NoRecoil hook
-void FFInstallNoRecoilHook(void) {
-    void* weaponClass = FFFindClass(nullptr, "Weapon");
-    if(!weaponClass) weaponClass = FFFindClass(nullptr, "Gun");
-    if(weaponClass) {
-        void* getRecoil = il2cpp_class_get_method_from_name(weaponClass, "get_recoil", 0);
-        if(getRecoil) {
-            FFHookFunction(getRecoil, (void*)HookedGetRecoil, &gOrigGetRecoil);
-            FFLog(@"Hooked Weapon::get_recoil for NoRecoil");
-        }
-    }
 }
