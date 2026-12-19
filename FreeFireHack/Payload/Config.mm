@@ -2,7 +2,8 @@
 
 FFCfg gCfg;
 bool gReady = false;
-void *gCamera = nullptr, *gEntityList = nullptr, *gGetVP = nullptr;
+void *gCamera = nullptr, *gPlayerClass = nullptr, *gCameraClass = nullptr;
+void *gEntityList = nullptr, *gGetVP = nullptr;
 FFMat4 gVP{};
 bool gVPValid = false;
 std::vector<FFEntity> gEntities;
