@@ -2,6 +2,7 @@
 #include <dlfcn.h>
 #include <mach-o/dyld.h>
 #include <mach/mach.h>
+#include <mach/mach_vm.h>
 #include <sys/mman.h>
 #include <objc/runtime.h>
 #include <objc/message.h>
@@ -58,10 +59,39 @@ FFVec3 FFReadVec3(void*b,size_t o){FFVec3 v{};if(b)v=*(FFVec3*)((char*)b+o);retu
 void FFWritePtr(void*b,size_t o,void*v){if(b)*(void**)((char*)b+o)=v;}
 void FFWriteFloat(void*b,size_t o,float v){if(b)*(float*)((char*)b+o)=v;}
 
+void *FFGetTransform(void*obj){ if(!obj)return nullptr; return FFReadPtr(obj,gCfg.off.transform); }
+FFVec3 FFGetPosition(void*obj){
+    void*tr=FFGetTransform(obj); if(!tr)return {};
+    void*getPos=il2cpp_class_get_method_from_name(FFObjectClass(tr),"get_position",0);
+    if(!getPos)return {};
+    void*r=il2cpp_runtime_invoke(getPos,tr,nullptr,nullptr);
+    return r?*(FFVec3*)r:FFVec3{};
+}
+float FFGetHealth(void*obj){
+    if(!obj)return 0;
+    void*k=FFObjectClass(obj); if(!k)return 0;
+    for(auto&n:gCfg.off.healthFields){void*f=il2cpp_class_get_field_from_name(k,n.c_str());
+        if(f){size_t off=il2cpp_field_get_offset(f);return FFReadFloat(obj,off);}}
+    return 0;
+}
+int FFGetTeam(void*obj){
+    if(!obj)return -1;
+    void*k=FFObjectClass(obj); if(!k)return -1;
+    for(auto&n:gCfg.off.teamFields){void*f=il2cpp_class_get_field_from_name(k,n.c_str());
+        if(f){size_t off=il2cpp_field_get_offset(f);return FFReadInt(obj,off);}}
+    return -1;
+}
+void *FFGetMainCamera(void){
+    if(!gCameraClass)return nullptr;
+    void*m=il2cpp_class_get_method_from_name(gCameraClass,"get_main",0);
+    return m?il2cpp_runtime_invoke(m,nullptr,nullptr,nullptr):nullptr;
+}
+
 void *FFScanPattern(void*start,size_t len,const uint8_t*pat,const char*mask){
-    const uint8_t*p=(const uint8_t*)start;
-    for(size_t i=0;i<len;i++) if(p[i]==pat[0]){ size_t j=0; for(;mask[j];j++) if(mask[j]=='x'&&p[i+j]!=pat[j])break;
-        if(!mask[j])return (void*)(p+i);} return nullptr;
+    const uint8_t*p=(const uint8_t*)start; size_t mlen=strlen(mask);
+    if(len<mlen)return nullptr;
+    for(size_t i=0;i<=len-mlen;i++){ size_t j=0; for(;j<mlen;j++) if(mask[j]=='x'&&p[i+j]!=pat[j])break;
+        if(j==mlen)return (void*)(p+i);} return nullptr;
 }
 void *FFFindPointerChain(void*base,const std::vector<size_t>&chain){
     void*cur=base; for(size_t o:chain){cur=FFReadPtr(cur,o);if(!cur)return nullptr;} return cur;
@@ -103,9 +133,10 @@ bool FFAttachTask(pid_t pid){
     return true;
 }
 size_t FFMachRead(void*addr,void*buf,size_t len){
-    if(!gTask)gTask=mach_task_self(); mach_msg_type_number_t n=0; vm_offset_t out=0;
-    if(mach_vm_read_overwrite(gTask,(mach_vm_address_t)addr,(mach_vm_size_t)len,(mach_vm_address_t)buf,&n)!=KERN_SUCCESS)return 0;
-    return n;
+    if(!gTask)gTask=mach_task_self();
+    vm_size_t outsize=0;
+    if(vm_read_overwrite(gTask,(vm_address_t)addr,(vm_size_t)len,(vm_address_t)buf,&outsize)!=KERN_SUCCESS)return 0;
+    return outsize;
 }
 size_t FFMachWrite(void*addr,const void*buf,size_t len){
     if(!gTask)gTask=mach_task_self();
@@ -118,5 +149,5 @@ void *FFGrabScreenshotIOSurface(void){
     id(*create)(CFDictionaryRef)=(id(*)(CFDictionaryRef))dlsym(h,"IOSurfaceCreate");
     if(!create)return nil;
     CFDictionaryRef props=CFDictionaryCreate(NULL,NULL,NULL,0,NULL,NULL);
-    id surf=create(props); CFRelease(props); return surf;
+    id surf=create(props); CFRelease(props); return (void*)surf;
 }
