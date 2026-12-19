@@ -7,12 +7,28 @@ jobs:
     - uses: actions/checkout@v4
     
     - name: Install XcodeGen
-      run: brew install xcodegen
-      
+      run: |
+        brew update
+        brew install xcodegen
+        xcodegen --version
+        
     - name: Generate Xcode Project
       run: |
+        echo "Checking for project.yml..."
+        if [ ! -f "FreeFireHack/project.yml" ]; then
+          echo "ERROR: FreeFireHack/project.yml not found!"
+          exit 1
+        fi
         cd FreeFireHack
+        echo "Running xcodegen..."
         xcodegen generate
+        echo "Verifying project generation..."
+        if [ ! -d "FreeFireHack.xcodeproj" ]; then
+          echo "ERROR: xcodegen failed to generate FreeFireHack.xcodeproj!"
+          ls -la
+          exit 1
+        fi
+        cd ..
         
     - name: Build Dylib
       run: |
@@ -21,6 +37,7 @@ jobs:
         
     - name: Build Xcode App
       run: |
+        echo "Building Xcode project..."
         xcodebuild -project FreeFireHack/FreeFireHack.xcodeproj \
           -scheme FreeFireHack \
           -sdk iphoneos \
@@ -30,7 +47,12 @@ jobs:
           build \
           CODE_SIGNING_ALLOWED=NO \
           CODE_SIGN_IDENTITY=""
-          
+        echo "Verifying app bundle..."
+        if [ ! -d "build/DerivedData/Build/Products/Release-iphoneos/FreeFireHack.app" ]; then
+          echo "ERROR: App bundle not found!"
+          exit 1
+        fi
+        
     - name: Package IPA
       run: |
         chmod +x scripts/make_ipa.sh
