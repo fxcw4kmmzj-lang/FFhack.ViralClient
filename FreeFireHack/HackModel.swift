@@ -11,17 +11,23 @@ class HackModel: ObservableObject {
     @Published var log: [String] = []
     @Published var cfg: HackConfig = HackConfig()
     
-    init() { refresh() }
+    init() {
+        refresh()
+    }
     
     func addLog(_ message: String) {
         log.append(message)
-        if log.count > 50 { log.removeFirst() }
+        if log.count > 50 {
+            log.removeFirst()
+        }
     }
     
     func refresh() {
         addLog("Refreshing diagnostics...")
         let diagnostics = InjectorHelper.diagnostics()
-        for d in diagnostics { addLog(d) }
+        for d in diagnostics {
+            addLog(d)
+        }
         
         let app = Bundle.main
         let dylibPath = app.bundlePath + "/Payload/Hook.dylib"
@@ -30,9 +36,13 @@ class HackModel: ObservableObject {
         ffInstalled = InjectorHelper.freeFireBundleURL() != nil
         patched = InjectorHelper.freeFireHasOurDylib()
         
-        if dylibPresent && patched { status = "Ready to inject" } 
-        else if !dylibPresent { status = "Payload missing. Build the dylib first." } 
-        else { status = "Free Fire not patched yet." }
+        if dylibPresent && patched {
+            status = "Ready to inject"
+        } else if !dylibPresent {
+            status = "Payload missing. Build the dylib first."
+        } else {
+            status = "Free Fire not patched yet."
+        }
         
         loadConfig()
         addLog("Diagnostics complete. Status: \(status)")
@@ -73,7 +83,10 @@ class HackModel: ObservableObject {
     func launch() {
         addLog("Attempting to launch Free Fire...")
         let success = InjectorHelper.openFreeFire()
-        if success { addLog("Launch command sent.") } 
-        else { addLog("Failed to launch. Is Free Fire installed?") }
+        if success {
+            addLog("Launch command sent.")
+        } else {
+            addLog("Failed to launch. Is Free Fire installed?")
+        }
     }
 }
