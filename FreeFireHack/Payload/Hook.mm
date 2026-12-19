@@ -150,3 +150,27 @@ void *FFGrabScreenshotIOSurface(void){
     CFDictionaryRef props=CFDictionaryCreate(NULL,NULL,NULL,0,NULL,NULL);
     id surf=create(props); CFRelease(props); return (__bridge void*)surf;
 }
+
+// Export il2cpp wrappers with default visibility so linker can find them
+extern "C" __attribute__((visibility("default"))) {
+void *il2cpp_domain_get(void) { return il.domain_get(); }
+void *il2cpp_thread_attach(void*d) { return il.thread_attach(d); }
+void **il2cpp_domain_get_assemblies(void*d,size_t*n) { return il.domain_get_assemblies(d,n); }
+void *il2cpp_assembly_get_image(void*a) { return il.assembly_get_image(a); }
+size_t il2cpp_image_get_class_count(void*i) { return il.image_get_class_count(i); }
+void *il2cpp_image_get_class(void*i,size_t c) { return il.image_get_class(i,c); }
+const char *il2cpp_class_get_name(void*k) { return il.class_get_name(k); }
+const char *il2cpp_class_get_namespace(void*k) { return il.class_get_namespace(k); }
+void *il2cpp_class_from_name(void*i,const char*ns,const char*n) { return il.class_from_name(i,ns,n); }
+void *il2cpp_class_get_field_from_name(void*k,const char*n) { return il.class_get_field_from_name(k,n); }
+size_t il2cpp_field_get_offset(void*f) { return il.field_get_offset(f); }
+void il2cpp_field_static_get_value(void*f,void*v) { il.field_static_get_value(f,v); }
+void *il2cpp_class_get_method_from_name(void*k,const char*n,int c) { return il.class_get_method_from_name(k,n,c); }
+void *il2cpp_class_get_property_from_name(void*k,const char*n) { return il.class_get_property_from_name(k,n); }
+void *il2cpp_property_get_get_method(void*p) { return il.property_get_get_method(p); }
+void *il2cpp_class_get_type(void*k) { return il.class_get_type(k); }
+void *il2cpp_type_get_object(void*t) { return il.type_get_object(t); }
+void *il2cpp_runtime_invoke(void*m,void*o,void**p,void**e) { return il.runtime_invoke(m,o,p,e); }
+void *il2cpp_object_get_class(void*o) { return il.object_get_class(o); }
+void *il2cpp_string_new(const char*s) { return il.string_new(s); }
+}
