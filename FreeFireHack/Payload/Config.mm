@@ -2,11 +2,9 @@
 
 FFCfg gCfg;
 bool gReady = false;
-void *gCamera = nullptr;
-void *gEntityList = nullptr;
+void *gCamera = nullptr, *gEntityList = nullptr, *gGetVP = nullptr;
 FFMat4 gVP{};
 bool gVPValid = false;
-void *gGetVP = nullptr;
 std::vector<FFEntity> gEntities;
 std::mutex gEntMutex;
 
@@ -36,8 +34,7 @@ static NSArray *Arr(const std::vector<std::string> &v) {
 
 void FFLoadConfig(void) {
     NSDictionary *d = [NSJSONSerialization JSONObjectWithData:
-                       ([NSData dataWithContentsOfFile:CfgPath()] ?: [NSData data])
-                       options:0 error:nil];
+                       ([NSData dataWithContentsOfFile:CfgPath()] ?: [NSData data]) options:0 error:nil];
     if (![d isKindOfClass:NSDictionary.class]) d = @{};
     
     gCfg.esp = d[@"esp"] ? [d[@"esp"] boolValue] : true;
@@ -52,7 +49,6 @@ void FFLoadConfig(void) {
     gCfg.smooth = d[@"smooth"] ? [d[@"smooth"] doubleValue] : 0.35;
     gCfg.maxDistance = d[@"maxDistance"] ? [d[@"maxDistance"] doubleValue] : 300;
     gCfg.bone = d[@"bone"] ? [d[@"bone"] UTF8String] : "Head";
-    
     gCfg.noRecoil = d[@"noRecoil"] ? [d[@"noRecoil"] boolValue] : false;
     gCfg.rapidFire = d[@"rapidFire"] ? [d[@"rapidFire"] boolValue] : false;
     gCfg.fireRate = d[@"fireRate"] ? [d[@"fireRate"] floatValue] : 1.0f;
@@ -60,6 +56,7 @@ void FFLoadConfig(void) {
     gCfg.speedMultiplier = d[@"speedMultiplier"] ? [d[@"speedMultiplier"] floatValue] : 1.0f;
     gCfg.godMode = d[@"godMode"] ? [d[@"godMode"] boolValue] : false;
     gCfg.aimFov = d[@"aimFov"] ? [d[@"aimFov"] floatValue] : 150.0f;
+    gCfg.playerClasses = Vec(d, @"playerClasses", @[@"Player", @"PlayerNetwork", @"Enemy"]);
 
     NSDictionary *offDict = d[@"off"];
     if ([offDict isKindOfClass:NSDictionary.class]) {
@@ -68,17 +65,11 @@ void FFLoadConfig(void) {
         gCfg.off.teamFields = Vec(offDict, @"teamFields", @[@"team", @"Team", @"teamId"]);
         gCfg.off.playerFields = Vec(offDict, @"playerFields", @[@"Player", @"PlayerNetwork", @"Enemy"]);
         gCfg.off.localFields = Vec(offDict, @"localFields", @[@"localPlayer", @"LocalPlayer", @"myPlayer"]);
-    } else {
-        gCfg.off.healthFields = Vec(d, @"healthFields", @[@"health", @"hp", @"Hp"]);
-        gCfg.off.teamFields = Vec(d, @"teamFields", @[@"team", @"Team", @"teamId"]);
-        gCfg.off.playerFields = Vec(d, @"playerClasses", @[@"Player", @"PlayerNetwork", @"Enemy"]);
-        gCfg.off.localFields = Vec(d, @"localFields", @[@"localPlayer", @"LocalPlayer", @"myPlayer"]);
     }
     FFLog(@"config loaded");
 }
 
 static NSString *const kSharedPrefix = @"FFHACKCFG:";
-
 void FFPullSharedConfig(void) {
     NSString *s = UIPasteboard.generalPasteboard.string;
     if (![s isKindOfClass:NSString.class] || ![s hasPrefix:kSharedPrefix]) return;
@@ -88,27 +79,23 @@ void FFPullSharedConfig(void) {
     if (![obj isKindOfClass:NSDictionary.class]) return;
     [d writeToFile:CfgPath() atomically:YES];
     FFLoadConfig();
-    FFLog(@"config received from companion app");
 }
 
 void FFSaveConfig(void) {
     NSDictionary *d = @{
         @"esp": @(gCfg.esp), @"aimbot": @(gCfg.aimbot), @"box": @(gCfg.box),
         @"skeleton": @(gCfg.skeleton), @"healthBar": @(gCfg.healthBar),
-        @"names": @(gCfg.names), @"distance": @(gCfg.distance),
-        @"metal": @(gCfg.metal),
+        @"names": @(gCfg.names), @"distance": @(gCfg.distance), @"metal": @(gCfg.metal),
         @"fov": @(gCfg.fov), @"smooth": @(gCfg.smooth), @"maxDistance": @(gCfg.maxDistance),
         @"bone": [NSString stringWithUTF8String:gCfg.bone.c_str()],
         @"noRecoil": @(gCfg.noRecoil), @"rapidFire": @(gCfg.rapidFire),
         @"fireRate": @(gCfg.fireRate), @"speedHack": @(gCfg.speedHack),
         @"speedMultiplier": @(gCfg.speedMultiplier), @"godMode": @(gCfg.godMode),
-        @"aimFov": @(gCfg.aimFov),
+        @"aimFov": @(gCfg.aimFov), @"playerClasses": Arr(gCfg.playerClasses),
         @"off": @{
             @"transform": [NSString stringWithUTF8String:gCfg.off.transform.c_str()],
-            @"healthFields": Arr(gCfg.off.healthFields),
-            @"teamFields": Arr(gCfg.off.teamFields),
-            @"playerFields": Arr(gCfg.off.playerFields),
-            @"localFields": Arr(gCfg.off.localFields)
+            @"healthFields": Arr(gCfg.off.healthFields), @"teamFields": Arr(gCfg.off.teamFields),
+            @"playerFields": Arr(gCfg.off.playerFields), @"localFields": Arr(gCfg.off.localFields)
         }
     };
     NSData *out = [NSJSONSerialization dataWithJSONObject:d options:NSJSONWritingPrettyPrinted error:nil];
