@@ -18,16 +18,16 @@ if [ ! -d "$APP_BUNDLE" ]; then
     exit 1
 fi
 
-# 2. Copy the REAL app bundle
+# 2. Copy the REAL app bundle (preserves executable, entitlements, and signing structure)
 echo "Copying app bundle..."
 cp -R "$APP_BUNDLE/"* "$FINAL_APP_DIR/"
 
-# 3. Inject the Dylib
+# 3. Inject the Dylib into Frameworks (DO NOT REMOVE FRAMEWORKS)
 if [ ! -f "FreeFireHack/Payload/build/Hook.dylib" ]; then
     echo "ERROR: Hook.dylib not found."
     exit 1
 fi
-echo "Injecting Hook.dylib..."
+echo "Injecting Hook.dylib into Frameworks..."
 cp FreeFireHack/Payload/build/Hook.dylib "$FINAL_APP_DIR/Frameworks/"
 
 # 4. Add dummy assets to ensure IPA > 19MB
