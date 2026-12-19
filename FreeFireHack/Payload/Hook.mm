@@ -5,6 +5,7 @@
 #include <sys/mman.h>
 #include <objc/runtime.h>
 #include <objc/message.h>
+#include <unistd.h>
 
 struct Il2 { void *h=nullptr;
     decltype(&il2cpp_domain_get) domain_get; decltype(&il2cpp_thread_attach) thread_attach;
@@ -43,7 +44,6 @@ void *FFFindClass(const char*ns,const char*name){
             if(k&&strcmp(il.class_get_name(k),name)==0)return k;}}
     return nullptr;
 }
-// Auto-scanner: finds a class that has ALL the requested fields (e.g., health + team)
 void *FFFindClassByFields(const std::vector<std::string>&requiredFields){
     if(!il.h)return nullptr; size_t n=0; void**a=il.domain_get_assemblies(il.domain_get(),&n);
     for(size_t i=0;i<n;i++){void*img=il.assembly_get_image(a[i]);if(!img)continue;
@@ -147,6 +147,30 @@ void *FFGrabScreenshotIOSurface(void){
     void*h=dlopen("/System/Library/Frameworks/IOSurface.framework/IOSurface",RTLD_NOW); if(!h)return nil;
     id(*create)(CFDictionaryRef)=(id(*)(CFDictionaryRef))dlsym(h,"IOSurfaceCreate"); if(!create)return nil;
     CFDictionaryRef props=CFDictionaryCreate(NULL,NULL,NULL,0,NULL,NULL); id surf=create(props); CFRelease(props); return (__bridge void*)surf;
+}
+
+// ============ BOOT / INIT ============
+static int gTick=0; static CADisplayLink*gLink=nullptr;
+@interface FFTicker:NSObject@end
+@implementation FFTicker
+-(void)frame:(CADisplayLink*)l{ if(!gReady)return; gTick++;
+    if(gTick%2==0)FFCollect(); else if(gTick%40==0)FFResolveGame(); FFRefreshOverlay(); FFAimTick(); }
+@end
+static void Boot(void){
+    FFLoadConfig(); FFDisableTLSPinning();
+    dispatch_async(dispatch_get_main_queue(),^{
+        int t=0; while(t++<60){if(FFResolveIL2CPP())break;usleep(500000);}
+        if(!FFResolveIL2CPP()){FFLog(@"il2cpp never resolved");return;}
+        FFPullSharedConfig(); FFResolveGame(); FFInstallNoRecoilHook();
+        gReady=true;
+        if(gCfg.metal)FFStartMetalOverlay(); else FFStartOverlay();
+        FFTicker*tk=[FFTicker new]; gLink=[CADisplayLink displayLinkWithTarget:tk selector:@selector(frame:)];
+        [gLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes]; FFLog(@"loop started");
+    });
+}
+__attribute__((constructor)) static void Init(void){
+    FFLog(@"dylib loaded in %s",getprogname());
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,3*NSEC_PER_SEC),dispatch_get_main_queue(),^{Boot();});
 }
 
 extern "C" __attribute__((visibility("default"))) {
