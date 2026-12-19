@@ -1,82 +1,23 @@
-name: Build FFHack
-
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
-    inputs:
-      ff_ipa_url:
-        description: "Direct URL to a decrypted Free Fire .ipa (optional)"
-        required: false
-
+name: Build IPA
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Fix script permissions
-        run: chmod +x scripts/*.sh
-
-      - name: Select newest Xcode
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest-stable
-
-      - name: Show toolchain
-        run: |
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
-          uname -m
-
-      - name: Install tools
-        run: |
-          brew install xcodegen ldid xcbeautify
-          git clone --depth 1 https://github.com/Tyilo/insert_dylib.git /tmp/itl
-          cd /tmp/itl && xcodebuild -project insert_dylib.xcodeproj \
-            -configuration Release CODE_SIGNING_ALLOWED=NO build >/dev/null
-          sudo cp /tmp/itl/build/Release/insert_dylib /usr/local/bin/
-          insert_dylib --version || true
-
-      - name: Build dylib
-        run: ./scripts/build_dylib.sh
-
-      - name: Build companion app
-        run: |
-          cd FreeFireHack
-          xcodegen generate
-          set -o pipefail
-          xcodebuild -project FFHack.xcodeproj -scheme FFHack -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath ../build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build \
-            | xcbeautify --renderer github-actions
-
-      - name: Package companion IPA
-        run: ./scripts/make_ipa.sh
-
-      - name: Package patched Free Fire IPA
-        id: patch
-        env:
-          FF_URL: ${{ github.event.inputs.ff_ipa_url || secrets.FF_IPA_URL }}
-        run: |
-          if [ -z "$FF_URL" ]; then
-            echo "No FF ipa supplied, skipping patch"
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          curl -L --retry 3 --fail -o /tmp/ff.ipa "$FF_URL"
-          ./scripts/patch_ff.sh /tmp/ff.ipa build/FreeFireHack-Patched.ipa
-          echo "ok=true" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: FFHack-Companion
-          path: build/*.ipa
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v4
-        if: steps.patch.outputs.ok == 'true'
-        with:
-          name: FreeFire-Patched
-          path: build/FreeFireHack-Patched.ipa
-          if-no-files-found: error
+    - uses: actions/checkout@v3
+    - name: Build Dylib
+      run: |
+        chmod +x scripts/build_dylib.sh
+        ./scripts/build_dylib.sh
+    - name: Build Xcode Project
+      run: |
+        xcodebuild -project FreeFireHack/FreeFireHack.xcodeproj -scheme FreeFireHack -sdk iphoneos -configuration Release -arch arm64 build CODE_SIGNING_ALLOWED=NO
+    - name: Package IPA
+      run: |
+        chmod +x scripts/make_ipa.sh
+        ./scripts/make_ipa.sh
+    - name: Upload IPA
+      uses: actions/upload-artifact@v3
+      with:
+        name: FreeFireHack-IPA
+        path: build/FreeFireHack.ipa
