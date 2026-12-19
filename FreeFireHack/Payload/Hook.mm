@@ -149,6 +149,79 @@ void *FFGrabScreenshotIOSurface(void){
     CFDictionaryRef props=CFDictionaryCreate(NULL,NULL,NULL,0,NULL,NULL); id surf=create(props); CFRelease(props); return (__bridge void*)surf;
 }
 
+// ============ HOOK INSTALLERS ============
+static void* gOrigGetRecoil=nullptr;
+static float HookedGetRecoil(void* weapon) {
+    if(gCfg.noRecoil) return 0.0f;
+    if(gOrigGetRecoil) return ((float(*)(void*))gOrigGetRecoil)(weapon);
+    return 0.0f;
+}
+void FFInstallNoRecoilHook(void) {
+    void* weaponClass = FFFindClass(nullptr, "Weapon");
+    if(!weaponClass) weaponClass = FFFindClass(nullptr, "Gun");
+    if(weaponClass) {
+        void* getRecoil = il2cpp_class_get_method_from_name(weaponClass, "get_recoil", 0);
+        if(getRecoil) {
+            FFHookFunction(getRecoil, (void*)HookedGetRecoil, &gOrigGetRecoil);
+            FFLog(@"Hooked Weapon::get_recoil");
+        }
+    }
+}
+
+static void* gOrigGetFireRate=nullptr;
+static float HookedGetFireRate(void* weapon) {
+    if(gCfg.rapidFire) return (float)gCfg.fireRate;
+    if(gOrigGetFireRate) return ((float(*)(void*))gOrigGetFireRate)(weapon);
+    return 1.0f;
+}
+void FFInstallRapidFireHook(void) {
+    void* weaponClass = FFFindClass(nullptr, "Weapon");
+    if(!weaponClass) weaponClass = FFFindClass(nullptr, "Gun");
+    if(weaponClass) {
+        void* getFireRate = il2cpp_class_get_method_from_name(weaponClass, "get_fireRate", 0);
+        if(getFireRate) {
+            FFHookFunction(getFireRate, (void*)HookedGetFireRate, &gOrigGetFireRate);
+            FFLog(@"Hooked Weapon::get_fireRate");
+        }
+    }
+}
+
+static void* gOrigGetMoveSpeed=nullptr;
+static float HookedGetMoveSpeed(void* player) {
+    if(gCfg.speedHack) return (float)gCfg.speedMultiplier;
+    if(gOrigGetMoveSpeed) return ((float(*)(void*))gOrigGetMoveSpeed)(player);
+    return 1.0f;
+}
+void FFInstallSpeedHackHook(void) {
+    void* playerClass = FFFindClass(nullptr, "Player");
+    if(!playerClass) playerClass = FFFindClass(nullptr, "PlayerData");
+    if(playerClass) {
+        void* getMoveSpeed = il2cpp_class_get_method_from_name(playerClass, "get_moveSpeed", 0);
+        if(getMoveSpeed) {
+            FFHookFunction(getMoveSpeed, (void*)HookedGetMoveSpeed, &gOrigGetMoveSpeed);
+            FFLog(@"Hooked Player::get_moveSpeed");
+        }
+    }
+}
+
+static void* gOrigGetHealth=nullptr;
+static float HookedGetHealth(void* player) {
+    if(gCfg.godMode) return 9999.0f;
+    if(gOrigGetHealth) return ((float(*)(void*))gOrigGetHealth)(player);
+    return 100.0f;
+}
+void FFInstallGodModeHook(void) {
+    void* playerClass = FFFindClass(nullptr, "Player");
+    if(!playerClass) playerClass = FFFindClass(nullptr, "PlayerData");
+    if(playerClass) {
+        void* getHealth = il2cpp_class_get_method_from_name(playerClass, "get_health", 0);
+        if(getHealth) {
+            FFHookFunction(getHealth, (void*)HookedGetHealth, &gOrigGetHealth);
+            FFLog(@"Hooked Player::get_health for GodMode");
+        }
+    }
+}
+
 // ============ BOOT / INIT ============
 static int gTick=0; static CADisplayLink*gLink=nullptr;
 @interface FFTicker:NSObject@end
@@ -161,7 +234,9 @@ static void Boot(void){
     dispatch_async(dispatch_get_main_queue(),^{
         int t=0; while(t++<60){if(FFResolveIL2CPP())break;usleep(500000);}
         if(!FFResolveIL2CPP()){FFLog(@"il2cpp never resolved");return;}
-        FFPullSharedConfig(); FFResolveGame(); FFInstallNoRecoilHook();
+        FFPullSharedConfig(); FFResolveGame();
+        FFInstallNoRecoilHook(); FFInstallRapidFireHook();
+        FFInstallSpeedHackHook(); FFInstallGodModeHook();
         gReady=true;
         if(gCfg.metal)FFStartMetalOverlay(); else FFStartOverlay();
         FFTicker*tk=[FFTicker new]; gLink=[CADisplayLink displayLinkWithTarget:tk selector:@selector(frame:)];
