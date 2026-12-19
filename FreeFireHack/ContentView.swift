@@ -141,35 +141,41 @@ struct StatusDot: View {
 }
 
 // MARK: - Premium Tab Bar
+struct TabItem: Identifiable {
+    let id: Int
+    let title: String
+    let icon: String
+}
+
 struct PremiumTabBar: View {
     @Binding var selectedTab: Int
-    let tabs = [
-        ("combat", "Combat", "crosshair"),
-        ("visuals", "Visuals", "eye"),
-        ("movement", "Move", "figure.run"),
-        ("settings", "Config", "gearshape")
+    let tabs: [TabItem] = [
+        TabItem(id: 0, title: "Combat", icon: "crosshair"),
+        TabItem(id: 1, title: "Visuals", icon: "eye"),
+        TabItem(id: 2, title: "Move", icon: "figure.run"),
+        TabItem(id: 3, title: "Config", icon: "gearshape")
     ]
     
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(0..<tabs.count, id: \.self) { idx in
+            ForEach(tabs) { tab in
                 Button {
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                        selectedTab = idx
+                        selectedTab = tab.id
                     }
                 } label: {
                     VStack(spacing: 6) {
-                        Image(systemName: tabs[idx].2)
+                        Image(systemName: tab.icon)
                             .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(selectedTab == idx ? Color(red: 0.95, green: 0.3, blue: 0.6) : .white.opacity(0.4))
-                        Text(tabs[idx].1)
+                            .foregroundColor(selectedTab == tab.id ? Color(red: 0.95, green: 0.3, blue: 0.6) : .white.opacity(0.4))
+                        Text(tab.title)
                             .font(.system(size: 10, weight: .semibold, design: .rounded))
-                            .foregroundColor(selectedTab == idx ? .white : .white.opacity(0.4))
+                            .foregroundColor(selectedTab == tab.id ? .white : .white.opacity(0.4))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(
-                        selectedTab == idx ?
+                        selectedTab == tab.id ?
                         LinearGradient(
                             colors: [Color(red: 0.95, green: 0.3, blue: 0.6).opacity(0.15), Color(red: 0.6, green: 0.3, blue: 0.95).opacity(0.15)],
                             startPoint: .leading,
