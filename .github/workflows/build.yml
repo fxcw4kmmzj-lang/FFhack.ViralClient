@@ -72,4 +72,8 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
-        if
+        if: steps.patch.outputs.ok == 'true'
+        with:
+          name: FreeFire-Patched
+          path: build/FreeFireHack-Patched.ipa
+          if-no-files-found: error
