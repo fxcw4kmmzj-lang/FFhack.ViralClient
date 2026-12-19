@@ -25,9 +25,22 @@ struct FFOffsets {
     std::vector<std::string> entityClasses,playerFields,healthFields,teamFields,transformFields,localFields;
 };
 struct FFCfg {
-    bool esp=true,aimbot=false,box=true,skeleton=false,healthBar=true,names=true,distance=true,visCheck=false,metal=false;
-    bool noRecoil=true,speedHack=false,rapidFire=false,magicBullet=false;
-    double fov=240,smooth=0.35,maxDistance=300,aimFov=120; std::string bone="Head"; FFOffsets off;
+    // Combat
+    bool aimbot=false,autoFire=false,targetHead=true;
+    bool noRecoil=true,noSpread=false;
+    bool rapidFire=false,magicBullet=false,throughWalls=false;
+    double aimFov=120,smooth=0.35,recoilReduction=100,fireRate=5;
+    // Visuals
+    bool esp=true,box=true,skeleton=false,healthBar=true,names=true,distance=true,visCheck=false;
+    bool chams=false,xray=false,radar=false;
+    double fov=240,maxDistance=300,radarRange=200;
+    std::string bone="Head"; std::string enemyColor="#FF0000";
+    // Movement
+    bool speedHack=false,teleport=false,flyHack=false,godMode=false,infiniteAmmo=false;
+    double speedMultiplier=2.0,flyHeight=10;
+    // Config
+    FFOffsets off;
+    std::vector<std::string> playerClasses,healthFields,teamFields,localFields;
 };
 extern FFCfg gCfg; extern bool gReady;
 extern void *gCamera,*gCameraClass,*gPlayerClass,*gEntityList,*gLocalPlayer;
@@ -64,4 +77,5 @@ bool FFAttachTask(pid_t); size_t FFMachRead(void*,void*,size_t); size_t FFMachWr
 void *FFScanPattern(void*,size_t,const uint8_t*,const char*); void *FFFindPointerChain(void*,const std::vector<size_t>&);
 void *FFGrabScreenshotIOSurface(void);
 void FFDisableTLSPinning(void); void *FFHookFunction(void*,void*,void**);
-void FFInstallNoRecoilHook(void);
+void FFInstallNoRecoilHook(void); void FFInstallRapidFireHook(void);
+void FFInstallSpeedHackHook(void); void FFInstallGodModeHook(void);
