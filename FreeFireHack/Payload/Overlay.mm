@@ -129,7 +129,7 @@ static void ApplyConfigFromMenu(void) { FFSaveConfig(); }
 @implementation FFMenuVC
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = .clear;
+    self.view.backgroundColor = [UIColor clearColor];
     FFMenuPanel *p = [[FFMenuPanel alloc] initWithFrame:CGRectMake(8, 60, 150, 200)];
     [self.view addSubview:p];
 }
@@ -139,24 +139,24 @@ static void ApplyConfigFromMenu(void) { FFSaveConfig(); }
 @implementation FFESPVC
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = .clear;
+    self.view.backgroundColor = [UIColor clearColor];
     FFESPView *v = [[FFESPView alloc] initWithFrame:self.view.bounds];
     v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    v.backgroundColor = .clear;
+    v.backgroundColor = [UIColor clearColor];
     v.opaque = NO;
     [self.view addSubview:v];
     v.tag = 700;
 }
 @end
 
-static void BuildWindow(UIWindow **out, UIViewController *vc, CGFloat level, BOOL touch) {
+static void BuildWindow(UIWindow * __strong *out, UIViewController *vc, CGFloat level, BOOL touch) {
     UIWindowScene *sc = (UIWindowScene *)UIApplication.sharedApplication.connectedScenes.allObjects.firstObject;
     if (!sc) return;
     UIWindow *w = [[UIWindow alloc] initWithWindowScene:sc];
     w.frame = sc.coordinateSpace.bounds;
     w.windowLevel = level;
     w.rootViewController = vc;
-    w.backgroundColor = .clear;
+    w.backgroundColor = [UIColor clearColor];
     w.hidden = NO;
     if (!touch) w.userInteractionEnabled = YES;
     *out = w;

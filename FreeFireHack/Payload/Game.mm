@@ -156,7 +156,7 @@ void FFCollect(void) {
         if (hgt < 6 || hgt > 900) continue;
         CGFloat wid = hgt * 0.55;
         e.box = CGRectMake(head.x - wid / 2, head.y, wid, hgt);
-        e.head = head;
+        e.head = FFVec3{ (float)head.x, (float)head.y, 0.f };
         e.visible = true;
         (void)me;
         fresh.push_back(e);
