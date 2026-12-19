@@ -1,0 +1,23 @@
+name: FFHack
+options:
+  bundleIdPrefix: com.venice
+  deploymentTarget: { iOS: "15.0" }
+  createIntermediateGroups: true
+targets:
+  FFHack:
+    type: application
+    platform: iOS
+    sources:
+      - path: .
+        excludes: ["Payload/**", "project.yml"]
+    settings:
+      base:
+        INFOPLIST_FILE: Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.venice.ffhack
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_VERSION: "5.0"
+        ENABLE_BITCODE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_IDENTITY: ""
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_ALLOWED: NO
