@@ -2,7 +2,6 @@
 #include <dlfcn.h>
 #include <mach-o/dyld.h>
 #include <mach/mach.h>
-#include <mach/mach_vm.h>
 #include <sys/mman.h>
 #include <objc/runtime.h>
 #include <objc/message.h>
@@ -140,7 +139,7 @@ size_t FFMachRead(void*addr,void*buf,size_t len){
 }
 size_t FFMachWrite(void*addr,const void*buf,size_t len){
     if(!gTask)gTask=mach_task_self();
-    if(mach_vm_write(gTask,(mach_vm_address_t)addr,(vm_offset_t)buf,(mach_msg_type_number_t)len)!=KERN_SUCCESS)return 0;
+    if(vm_write(gTask,(vm_address_t)addr,(vm_offset_t)buf,(mach_msg_type_number_t)len)!=KERN_SUCCESS)return 0;
     return len;
 }
 void *FFGrabScreenshotIOSurface(void){
@@ -149,5 +148,5 @@ void *FFGrabScreenshotIOSurface(void){
     id(*create)(CFDictionaryRef)=(id(*)(CFDictionaryRef))dlsym(h,"IOSurfaceCreate");
     if(!create)return nil;
     CFDictionaryRef props=CFDictionaryCreate(NULL,NULL,NULL,0,NULL,NULL);
-    id surf=create(props); CFRelease(props); return (void*)surf;
+    id surf=create(props); CFRelease(props); return (__bridge void*)surf;
 }
