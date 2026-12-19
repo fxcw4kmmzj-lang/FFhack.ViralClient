@@ -1,13 +1,41 @@
 #import "Hook.h"
 static void* gGetPos=nullptr,*gGetMain=nullptr,*gGetVP=nullptr,*gGetHealth=nullptr,*gGetTeam=nullptr;
+static void* gOrigCameraRender=nullptr;
+
+// Hooked Camera::Render - guarantees ESP updates every frame
+static void HookedCameraRender(void* camera) {
+    if(gReady) {
+        FFCollect();
+        FFRefreshOverlay();
+    }
+    if(gOrigCameraRender) ((void(*)(void*))gOrigCameraRender)(camera);
+}
+
 void FFResolveGame(void){
-    gPlayerClass=FFFindClass(nullptr,"Player"); if(!gPlayerClass)gPlayerClass=FFFindClass(nullptr,"PlayerData");
+    gPlayerClass=FFFindClass(nullptr,"Player"); 
+    if(!gPlayerClass) gPlayerClass=FFFindClass(nullptr,"PlayerData");
+    // Auto-scanner fallback: find class with health + team fields
+    if(!gPlayerClass) gPlayerClass=FFFindClassByFields({"health", "team"});
+    if(!gPlayerClass) gPlayerClass=FFFindClassByFields({"hp", "Team"});
+    
     gCameraClass=FFFindClass(nullptr,"Camera");
     if(gCameraClass) gGetMain=il2cpp_class_get_method_from_name(gCameraClass,"get_main",0);
     if(gCameraClass) gGetVP=il2cpp_class_get_method_from_name(gCameraClass,"get_projectionMatrix",0);
-    if(gPlayerClass){ gGetPos=il2cpp_class_get_method_from_name(gPlayerClass,"get_position",0);
+    if(gPlayerClass){ 
+        gGetPos=il2cpp_class_get_method_from_name(gPlayerClass,"get_position",0);
         gGetHealth=il2cpp_class_get_method_from_name(gPlayerClass,"get_health",0);
-        gGetTeam=il2cpp_class_get_method_from_name(gPlayerClass,"get_team",0); }
+        gGetTeam=il2cpp_class_get_method_from_name(gPlayerClass,"get_team",0); 
+    }
+    
+    // Hook Camera::Render to drive ESP
+    if(gCameraClass) {
+        void*renderMethod=il2cpp_class_get_method_from_name(gCameraClass,"Render",0);
+        if(renderMethod) {
+            FFHookFunction(renderMethod, (void*)HookedCameraRender, &gOrigCameraRender);
+            FFLog(@"Hooked Camera::Render");
+        }
+    }
+    
     for(auto&cn:gCfg.off.entityClasses){ void*k=FFFindClass(nullptr,cn.c_str()); if(!k)continue;
         for(auto&fn:gCfg.off.playerFields){ void*f=il2cpp_class_get_field_from_name(k,fn.c_str());
             if(f){ void*lst=nullptr; il2cpp_field_static_get_value(f,&lst); if(lst){gEntityList=lst;break;} } }
