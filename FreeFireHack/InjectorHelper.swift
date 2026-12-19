@@ -26,6 +26,30 @@ enum InjectorHelper {
         return FileManager.default.fileExists(atPath: app.path + "/Frameworks/Hook.dylib")
     }
 
+    /// Opens Free Fire, preferring the private launch-services call (works even
+    /// when the app registers no URL scheme), then falling back to URL schemes.
+    static func openFreeFire() -> Bool {
+        for id in ["com.dts.freefireth", "com.dts.freefiremax"] {
+            guard let cls = NSClassFromString("LSApplicationWorkspace") as? NSObject.Type else { break }
+            let wsSel = Selector(("defaultWorkspace"))
+            if cls.responds(to: wsSel), let ws = cls.perform(wsSel)?.takeUnretainedValue() {
+                let sel = Selector(("openApplicationWithBundleID:"))
+                if (ws as AnyObject).responds(to: sel) {
+                    _ = (ws as AnyObject).perform(sel, with: id)
+                    return true
+                }
+            }
+        }
+        for scheme in ["freefire://", "freefiremax://", "com.dts.freefireth://", "com.dts.freefiremax://"] {
+            guard let url = URL(string: scheme) else { continue }
+            if UIApplication.shared.canOpenURL(url) {
+                UIApplication.shared.open(url, options: [:], completionHandler: nil)
+                return true
+            }
+        }
+        return false
+    }
+
     static func diagnostics() -> [String] {
         var out: [String] = []
         let app = Bundle.main

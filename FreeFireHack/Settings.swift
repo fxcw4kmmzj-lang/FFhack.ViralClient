@@ -55,15 +55,24 @@ final class HackModel: ObservableObject {
     func refresh() {
         dylibPresent = FileManager.default.fileExists(
             atPath: Bundle.main.bundlePath + "/Payload/Hook.dylib")
-        ffInstalled = UIApplication.shared.canOpenURL(URL(string: "freefire://")!)
+        ffInstalled = InjectorHelper.freeFireBundleURL() != nil
+            || UIApplication.shared.canOpenURL(URL(string: "freefire://")!)
         log = InjectorHelper.diagnostics()
         patched = InjectorHelper.freeFireHasOurDylib()
     }
 
     func launch() {
+        refresh()
+        guard ffInstalled || InjectorHelper.freeFireBundleURL() != nil else {
+            status = "Free Fire is not installed on this device"
+            return
+        }
         status = "Launching…"
-        UIApplication.shared.open(URL(string: "freefire://")!) { [weak self] ok in
-            self?.status = ok ? "Free Fire launched" : "Free Fire not installed"
+        if InjectorHelper.openFreeFire() {
+            status = patched ? "Free Fire launched (hook loaded)"
+                             : "Launched, but Free Fire is NOT patched — install the patched IPA"
+        } else {
+            status = "Could not open Free Fire"
         }
     }
 
