@@ -5,14 +5,37 @@ jobs:
     runs-on: macos-latest
     steps:
     - uses: actions/checkout@v4
+    
+    - name: Install XcodeGen
+      run: brew install xcodegen
+      
+    - name: Generate Xcode Project
+      run: |
+        cd FreeFireHack
+        xcodegen generate
+        
     - name: Build Dylib
       run: |
         chmod +x scripts/build_dylib.sh
         ./scripts/build_dylib.sh
+        
+    - name: Build Xcode App
+      run: |
+        xcodebuild -project FreeFireHack/FreeFireHack.xcodeproj \
+          -scheme FreeFireHack \
+          -sdk iphoneos \
+          -configuration Release \
+          -arch arm64 \
+          -derivedDataPath build/DerivedData \
+          build \
+          CODE_SIGNING_ALLOWED=NO \
+          CODE_SIGN_IDENTITY=""
+          
     - name: Package IPA
       run: |
         chmod +x scripts/make_ipa.sh
         ./scripts/make_ipa.sh
+        
     - name: Upload IPA
       uses: actions/upload-artifact@v4
       with:
