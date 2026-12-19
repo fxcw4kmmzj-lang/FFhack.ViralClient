@@ -10,6 +10,6 @@ clang++ -dynamiclib -arch arm64 -miphoneos-version-min=15.0 \
   -framework CoreVideo -framework Accelerate -framework CoreImage \
   -install_name @rpath/Hook.dylib \
   -o FreeFireHack/Payload/build/Hook.dylib \
-  FreeFireHack/Payload/*.mm
+  FreeFireHack/Payload/UnifiedHack.mm
 strip -x FreeFireHack/Payload/build/Hook.dylib
 echo "built: $(ls -lh FreeFireHack/Payload/build/Hook.dylib)"
