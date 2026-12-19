@@ -1,0 +1,61 @@
+name: Build FFHack
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      ff_ipa_url:
+        description: "Direct URL to a decrypted Free Fire .ipa (optional)"
+        required: false
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          sudo xcode-select -s /Applications/Xcode_15.4.app/Contents/Developer
+          brew install xcodegen ldid
+          git clone --depth 1 https://github.com/Tyilo/insert_dylib.git /tmp/itl
+          cd /tmp/itl && xcodebuild -project insert_dylib.xcodeproj \
+            -configuration Release CODE_SIGNING_ALLOWED=NO build >/dev/null
+          sudo cp /tmp/itl/build/Release/insert_dylib /usr/local/bin/
+
+      - name: Build dylib
+        run: ./scripts/build_dylib.sh
+
+      - name: Build companion app
+        run: |
+          cd FreeFireHack
+          xcodegen generate
+          xcodebuild -project FFHack.xcodeproj -scheme FFHack -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath ../build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | xcbeautify || \
+          xcodebuild -project FFHack.xcodeproj -scheme FFHack -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath ../build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+
+      - name: Package companion IPA
+        run: ./scripts/make_ipa.sh
+
+      - name: Package patched Free Fire IPA
+        env:
+          FF_URL: ${{ github.event.inputs.ff_ipa_url || secrets.FF_IPA_URL }}
+        run: |
+          if [ -z "$FF_URL" ]; then echo "No FF ipa supplied, skipping"; exit 0; fi
+          curl -L --retry 3 -o /tmp/ff.ipa "$FF_URL"
+          ./scripts/patch_ff.sh /tmp/ff.ipa build/FreeFireHack-Patched.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FFHack-Companion
+          path: build/*.ipa
+
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('build/FreeFireHack-Patched.ipa') != ''
+        with:
+          name: FreeFire-Patched
+          path: build/FreeFireHack-Patched.ipa
