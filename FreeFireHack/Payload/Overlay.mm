@@ -80,6 +80,9 @@ void FFRefreshOverlay(void){ dispatch_async(dispatch_get_main_queue(),^{
     UIView*v=[gWin.rootViewController.view viewWithTag:700];[v setNeedsDisplay];}); }
 
 @interface FFMetalView : UIView
++ (Class)layerClass;
+@end
+@implementation FFMetalView
 + (Class)layerClass { return [CAMetalLayer class]; }
 @end
 
@@ -95,9 +98,9 @@ void FFStartMetalOverlay(void){
         gLayer.drawableSize=sc.coordinateSpace.bounds.size;
         [gMetalWin addSubview:root];
         NSTimer*t=[NSTimer scheduledTimerWithTimeInterval:1.0/60.0 repeats:YES block:^(NSTimer*){
-            id<MTLDrawable>d=[gLayer nextDrawable];if(!d)return;
+            id<CAMetalDrawable>d=[gLayer nextDrawable];if(!d)return;
             id<MTLCommandBuffer>cb=[gQ commandBuffer];
-            id<MTLRenderPassDescriptor>rp=[MTLRenderPassDescriptor renderPassDescriptor];
+            MTLRenderPassDescriptor *rp=[MTLRenderPassDescriptor renderPassDescriptor];
             rp.colorAttachments[0].texture=d.texture;
             rp.colorAttachments[0].loadAction=MTLLoadActionClear;
             rp.colorAttachments[0].clearColor=MTLClearColorMake(0,0,0,0);
