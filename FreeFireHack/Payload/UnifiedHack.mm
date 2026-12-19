@@ -18,6 +18,7 @@ void *gCamera=nullptr, *gCameraClass=nullptr, *gPlayerClass=nullptr, *gEntityLis
 FFMat4 gVP{}; bool gVPValid=false;
 std::vector<FFEntity> gEntities;
 std::mutex gEntMutex;
+static int gTick=0; static CADisplayLink*gLink=nullptr;
 
 static NSString *CfgPath(void){ return [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES).firstObject stringByAppendingPathComponent:@"ffhack.json"]; }
 void FFLog(NSString *fmt, ...){ va_list a; va_start(a,fmt); NSString *s=[[NSString alloc] initWithFormat:fmt arguments:a]; va_end(a); NSLog(@"[FFHACK] %@",s); }
@@ -33,6 +34,8 @@ void FFLoadConfig(void){
     gCfg.healthBar=d[@"healthBar"]?[d[@"healthBar"] boolValue]:true; gCfg.names=d[@"names"]?[d[@"names"] boolValue]:true;
     gCfg.distance=d[@"distance"]?[d[@"distance"] boolValue]:true; gCfg.visCheck=d[@"visCheck"]?[d[@"visCheck"] boolValue]:false;
     gCfg.metal=d[@"metal"]?[d[@"metal"] boolValue]:false;
+    gCfg.noRecoil=d[@"noRecoil"]?[d[@"noRecoil"] boolValue]:true; gCfg.speedHack=d[@"speedHack"]?[d[@"speedHack"] boolValue]:false;
+    gCfg.rapidFire=d[@"rapidFire"]?[d[@"rapidFire"] boolValue]:false; gCfg.magicBullet=d[@"magicBullet"]?[d[@"magicBullet"] boolValue]:false;
     gCfg.fov=d[@"fov"]?[d[@"fov"] doubleValue]:240; gCfg.smooth=d[@"smooth"]?[d[@"smooth"] doubleValue]:0.35;
     gCfg.maxDistance=d[@"maxDistance"]?[d[@"maxDistance"] doubleValue]:300; gCfg.aimFov=d[@"aimFov"]?[d[@"aimFov"] doubleValue]:120;
     gCfg.bone=d[@"bone"]?[d[@"bone"] UTF8String]:"Head";
@@ -59,6 +62,7 @@ void FFPullSharedConfig(void){
 void FFSaveConfig(void){
     NSMutableDictionary *d=[@{@"esp":@(gCfg.esp),@"aimbot":@(gCfg.aimbot),@"box":@(gCfg.box),@"skeleton":@(gCfg.skeleton),
         @"healthBar":@(gCfg.healthBar),@"names":@(gCfg.names),@"distance":@(gCfg.distance),@"visCheck":@(gCfg.visCheck),@"metal":@(gCfg.metal),
+        @"noRecoil":@(gCfg.noRecoil),@"speedHack":@(gCfg.speedHack),@"rapidFire":@(gCfg.rapidFire),@"magicBullet":@(gCfg.magicBullet),
         @"fov":@(gCfg.fov),@"smooth":@(gCfg.smooth),@"maxDistance":@(gCfg.maxDistance),@"aimFov":@(gCfg.aimFov),
         @"bone":[NSString stringWithUTF8String:gCfg.bone.c_str()],
         @"offKlass":@(gCfg.off.klass),@"offTransform":@(gCfg.off.transform),@"offListItems":@(gCfg.off.listItems),
@@ -204,19 +208,25 @@ void *FFGrabScreenshotIOSurface(void){
 
 // ============ GAME LOGIC ============
 static void* gGetPos=nullptr,*gGetMain=nullptr,*gGetVP=nullptr,*gGetHealth=nullptr,*gGetTeam=nullptr;
+static void* gWeaponClass=nullptr,*gGetRecoil=nullptr,*gGetFireRate=nullptr,*gGetMoveSpeed=nullptr;
+
 void FFResolveGame(void){
     gPlayerClass=FFFindClass(nullptr,"Player"); if(!gPlayerClass)gPlayerClass=FFFindClass(nullptr,"PlayerData");
     gCameraClass=FFFindClass(nullptr,"Camera");
+    gWeaponClass=FFFindClass(nullptr,"Weapon"); if(!gWeaponClass)gWeaponClass=FFFindClass(nullptr,"Gun");
     if(gCameraClass) gGetMain=il2cpp_class_get_method_from_name(gCameraClass,"get_main",0);
     if(gCameraClass) gGetVP=il2cpp_class_get_method_from_name(gCameraClass,"get_projectionMatrix",0);
     if(gPlayerClass){ gGetPos=il2cpp_class_get_method_from_name(gPlayerClass,"get_position",0);
         gGetHealth=il2cpp_class_get_method_from_name(gPlayerClass,"get_health",0);
-        gGetTeam=il2cpp_class_get_method_from_name(gPlayerClass,"get_team",0); }
+        gGetTeam=il2cpp_class_get_method_from_name(gPlayerClass,"get_team",0);
+        gGetMoveSpeed=il2cpp_class_get_method_from_name(gPlayerClass,"get_moveSpeed",0); }
+    if(gWeaponClass){ gGetRecoil=il2cpp_class_get_method_from_name(gWeaponClass,"get_recoil",0);
+        gGetFireRate=il2cpp_class_get_method_from_name(gWeaponClass,"get_fireRate",0); }
     for(auto&cn:gCfg.off.entityClasses){ void*k=FFFindClass(nullptr,cn.c_str()); if(!k)continue;
         for(auto&fn:gCfg.off.playerFields){ void*f=il2cpp_class_get_field_from_name(k,fn.c_str());
             if(f){ void*lst=nullptr; il2cpp_field_static_get_value(f,&lst); if(lst){gEntityList=lst;break;} } }
         if(gEntityList)break; }
-    FFLog(@"resolve game: player=%p cam=%p list=%p",gPlayerClass,gCameraClass,gEntityList);
+    FFLog(@"resolve game: player=%p cam=%p list=%p weapon=%p",gPlayerClass,gCameraClass,gEntityList,gWeaponClass);
 }
 static FFMat4 mul4(FFMat4 a,FFMat4 b){ FFMat4 r{}; for(int c=0;c<4;c++)for(int rw=0;rw<4;rw++){float s=0;
     for(int k=0;k<4;k++)s+=a.m[k*4+rw]*b.m[c*4+k]; r.m[c*4+rw]=s;} return r; }
@@ -324,15 +334,17 @@ static id<MTLDevice>gDev; static id<MTLCommandQueue>gQ; static CAMetalLayer*gLay
 @implementation FFMenuPanel
 -(instancetype)initWithFrame:(CGRect)f{ if(!(self=[super initWithFrame:f]))return nil;
     self.backgroundColor=[UIColor colorWithWhite:.07 alpha:.88];self.layer.cornerRadius=12;
-    NSArray*names=@[@"ESP",@"Aim",@"Box",@"HP",@"Name",@"Dist"];__block CGFloat y=30;
+    NSArray*names=@[@"ESP",@"Aim",@"Box",@"HP",@"Name",@"Dist",@"NoRec",@"Speed"];__block CGFloat y=30;
     for(NSString*n in names){UILabel*l=[UILabel new];l.text=n;l.font=[UIFont systemFontOfSize:11];l.textColor=UIColor.whiteColor;l.frame={10,y,70,24};
         UISwitch*s=[UISwitch new];s.transform=CGAffineTransformMakeScale(.62,.62);s.frame={86,y-2,51,28};
         if([n isEqual:@"ESP"])s.on=gCfg.esp;else if([n isEqual:@"Aim"])s.on=gCfg.aimbot;else if([n isEqual:@"Box"])s.on=gCfg.box;
-        else if([n isEqual:@"HP"])s.on=gCfg.healthBar;else if([n isEqual:@"Name"])s.on=gCfg.names;else s.on=gCfg.distance;
+        else if([n isEqual:@"HP"])s.on=gCfg.healthBar;else if([n isEqual:@"Name"])s.on=gCfg.names;else if([n isEqual:@"Dist"])s.on=gCfg.distance;
+        else if([n isEqual:@"NoRec"])s.on=gCfg.noRecoil;else s.on=gCfg.speedHack;
         [s addTarget:self action:@selector(tog:) forControlEvents:UIControlEventValueChanged]; [self addSubview:l];[self addSubview:s];y+=27;} return self; }
 -(void)tog:(UISwitch*)s{CGFloat y=s.frame.origin.y+2;
     if(y<35)gCfg.esp=s.on;else if(y<62)gCfg.aimbot=s.on;else if(y<89)gCfg.box=s.on;
-    else if(y<116)gCfg.healthBar=s.on;else if(y<143)gCfg.names=s.on;else gCfg.distance=s.on; FFSaveConfig();}
+    else if(y<116)gCfg.healthBar=s.on;else if(y<143)gCfg.names=s.on;else if(y<170)gCfg.distance=s.on;
+    else if(y<197)gCfg.noRecoil=s.on;else gCfg.speedHack=s.on; FFSaveConfig();}
 @end
 @interface FFMenuVC:UIViewController@property(strong)FFMenuPanel*panel;@property(strong)UIButton*fab;@end
 @implementation FFMenuVC
@@ -342,7 +354,7 @@ static id<MTLDevice>gDev; static id<MTLCommandQueue>gQ; static CAMetalLayer*gLay
     [self.fab setTitle:@"FF" forState:UIControlStateNormal];[self.fab setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     self.fab.titleLabel.font=[UIFont boldSystemFontOfSize:18];
     [self.fab addTarget:self action:@selector(tap) forControlEvents:UIControlEventTouchUpInside]; [self.view addSubview:self.fab];
-    self.panel=[FFMenuPanel new];self.panel.frame={0,0,150,200};self.panel.hidden=YES;
+    self.panel=[FFMenuPanel new];self.panel.frame={0,0,150,240};self.panel.hidden=YES;
     self.panel.center={self.view.bounds.size.width-90,190};[self.view addSubview:self.panel];}
 -(void)tap{self.panel.hidden=!self.panel.hidden;}
 @end
@@ -391,7 +403,6 @@ void FFStartMetalOverlay(void){
 -(void)frame:(CADisplayLink*)l{ if(!gReady)return; gTick++;
     if(gTick%2==0)FFCollect(); else if(gTick%40==0)FFResolveGame(); FFRefreshOverlay(); FFAimTick(); }
 @end
-static int gTick=0; static CADisplayLink*gLink=nullptr;
 static void Boot(void){
     FFLoadConfig(); FFDisableTLSPinning();
     dispatch_async(dispatch_get_main_queue(),^{
