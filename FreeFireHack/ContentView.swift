@@ -141,49 +141,49 @@ struct StatusDot: View {
 }
 
 // MARK: - Premium Tab Bar
-struct TabItem: Identifiable {
-    let id: Int
+struct TabBarButton: View {
     let title: String
     let icon: String
+    let isSelected: Bool
+    
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundColor(isSelected ? Color(red: 0.95, green: 0.3, blue: 0.6) : .white.opacity(0.4))
+            Text(title)
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .foregroundColor(isSelected ? .white : .white.opacity(0.4))
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(
+            isSelected ?
+            LinearGradient(
+                colors: [Color(red: 0.95, green: 0.3, blue: 0.6).opacity(0.15), Color(red: 0.6, green: 0.3, blue: 0.95).opacity(0.15)],
+                startPoint: .leading,
+                endPoint: .trailing
+            ) : Color.clear
+        )
+    }
 }
 
 struct PremiumTabBar: View {
     @Binding var selectedTab: Int
-    let tabs: [TabItem] = [
-        TabItem(id: 0, title: "Combat", icon: "crosshair"),
-        TabItem(id: 1, title: "Visuals", icon: "eye"),
-        TabItem(id: 2, title: "Move", icon: "figure.run"),
-        TabItem(id: 3, title: "Config", icon: "gearshape")
-    ]
     
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(tabs) { tab in
-                Button {
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                        selectedTab = tab.id
-                    }
-                } label: {
-                    VStack(spacing: 6) {
-                        Image(systemName: tab.icon)
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(selectedTab == tab.id ? Color(red: 0.95, green: 0.3, blue: 0.6) : .white.opacity(0.4))
-                        Text(tab.title)
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
-                            .foregroundColor(selectedTab == tab.id ? .white : .white.opacity(0.4))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(
-                        selectedTab == tab.id ?
-                        LinearGradient(
-                            colors: [Color(red: 0.95, green: 0.3, blue: 0.6).opacity(0.15), Color(red: 0.6, green: 0.3, blue: 0.95).opacity(0.15)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        ) : Color.clear
-                    )
-                }
-            }
+            TabBarButton(title: "Combat", icon: "crosshair", isSelected: selectedTab == 0)
+                .onTapGesture { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { selectedTab = 0 } }
+            
+            TabBarButton(title: "Visuals", icon: "eye", isSelected: selectedTab == 1)
+                .onTapGesture { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { selectedTab = 1 } }
+            
+            TabBarButton(title: "Move", icon: "figure.run", isSelected: selectedTab == 2)
+                .onTapGesture { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { selectedTab = 2 } }
+            
+            TabBarButton(title: "Config", icon: "gearshape", isSelected: selectedTab == 3)
+                .onTapGesture { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { selectedTab = 3 } }
         }
         .background(
             Rectangle()
