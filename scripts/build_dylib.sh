@@ -6,7 +6,8 @@ clang++ -dynamiclib -arch arm64 -miphoneos-version-min=15.0 \
   -isysroot "$SDK" -std=c++17 -fobjc-arc -O2 \
   -fvisibility=hidden -DNDEBUG \
   -framework Foundation -framework UIKit -framework QuartzCore \
-  -framework CoreGraphics -framework IOKit \
+  -framework CoreGraphics -framework IOKit -framework Metal \
+  -framework CoreVideo -framework Accelerate -framework CoreImage \
   -install_name @rpath/Hook.dylib \
   -o FreeFireHack/Payload/build/Hook.dylib \
   FreeFireHack/Payload/*.mm
